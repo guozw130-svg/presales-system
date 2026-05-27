@@ -1,0 +1,15 @@
+  {# ── 合同管理导航 Tab（可复用）── #}
+  <div class="d-flex gap-2 mb-3 border-bottom pb-2">
+    <a href="{{ url_for('contracts.index') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contracts.index' else 'btn-outline-secondary' }}">
+      <i class="bi bi-file-earmark-text me-1"></i>合同列表
+    </a>
+    <a href="{{ url_for('contract_import.search') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contract_import.search' else 'btn-outline-secondary' }}">
+      <i class="bi bi-search me-1"></i>检索合同记录
+    </a>
+    <a href="{{ url_for('contract_import.upload') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contract_import.upload' else 'btn-outline-secondary' }}">
+      <i class="bi bi-file-earmark-excel me-1"></i>导入合同列表
+    </a>
+  </div>

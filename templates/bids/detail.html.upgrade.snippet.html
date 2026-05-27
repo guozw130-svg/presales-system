@@ -1,0 +1,136 @@
+{# 放在附件卡片下面比较合适 #}
+<div class="card mt-3">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span><i class="bi bi-list-check me-1"></i>商务资料清单</span>
+    <div class="d-flex gap-2 flex-wrap">
+      <form method="POST" action="{{ url_for('bidanalysis.run_analysis', bid_id=bid.id) }}" class="d-flex gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="bid_file_id" class="form-select form-select-sm" style="min-width:220px">
+          {% for f in bid.files %}
+          <option value="{{ f.id }}">{{ f.filename }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary text-white"><i class="bi bi-magic me-1"></i>生成清单</button>
+      </form>
+      <form method="POST" action="{{ url_for('bidanalysis.rematch', bid_id=bid.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat me-1"></i>重新匹配</button>
+      </form>
+    </div>
+  </div>
+  <div class="card-body">
+    {% set requirements = bid.requirement_items.order_by(BidRequirementItem.category.asc(), BidRequirementItem.sort_order.asc(), BidRequirementItem.id.asc()).all() if bid.requirement_items is defined else [] %}
+    {% if requirements %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th>类别</th>
+            <th>材料名称</th>
+            <th>要求级别</th>
+            <th>时间要求</th>
+            <th>状态</th>
+            <th>匹配结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in requirements %}
+          <tr>
+            <td>{{ req.category or '—' }}</td>
+            <td>
+              <div class="fw-medium">{{ req.req_name }}</div>
+              {% if req.source_quote %}
+              <div class="text-muted small">{{ req.source_quote }}</div>
+              {% endif %}
+            </td>
+            <td>{{ req.required_level }}</td>
+            <td>{{ req.time_scope or '—' }}</td>
+            <td>
+              <span class="badge rounded-pill {{ 'text-bg-success' if req.status == 'matched' else 'text-bg-warning' }}">{{ req.status }}</span>
+            </td>
+            <td>
+              {% set matches = req.matches.order_by(BidRequirementMatch.confidence.desc()).all() %}
+              {% if matches %}
+                {% for m in matches[:3] %}
+                  <div class="small mb-1">
+                    {% if m.match_type == 'document' and m.document %}
+                      文档：{{ m.document.name }}
+                    {% elif m.match_type == 'contract_record' and m.contract_record %}
+                      业绩：{{ m.contract_record.project_name or m.contract_record.contract_name }}
+                    {% endif %}
+                    <span class="text-muted">({{ '%.0f'|format((m.confidence or 0) * 100) }}%)</span>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <span class="text-muted">待补充</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-muted">暂无清单，请先从招标附件生成。</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-check2-square me-1"></i>投标任务</span>
+    <form method="POST" action="{{ url_for('bidtasks.generate_tasks', bid_id=bid.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-list-task me-1"></i>生成默认任务</button>
+    </form>
+  </div>
+  <div class="card-body">
+    {% set tasks = bid.tasks.order_by(BidTask.sort_order.asc(), BidTask.due_at.asc(), BidTask.id.asc()).all() if bid.tasks is defined else [] %}
+    {% if tasks %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th>任务</th>
+            <th>优先级</th>
+            <th>负责人</th>
+            <th>截止时间</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for task in tasks %}
+          <tr>
+            <td>
+              <div class="fw-medium">{{ task.title }}</div>
+              {% if task.is_overdue %}<div class="small text-danger">已逾期</div>{% endif %}
+            </td>
+            <td>{{ task.priority }}</td>
+            <td>{{ task.owner.display_name if task.owner else '—' }}</td>
+            <td>{{ task.due_at|datefmt('%Y-%m-%d %H:%M') if task.due_at else '—' }}</td>
+            <td>
+              <span class="badge rounded-pill text-bg-light border">{{ task.status }}</span>
+            </td>
+            <td>
+              <form method="POST" action="{{ url_for('bidtasks.update_task_status', task_id=task.id) }}" class="d-flex gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="status" class="form-select form-select-sm">
+                  <option value="todo" {% if task.status=='todo' %}selected{% endif %}>待办</option>
+                  <option value="doing" {% if task.status=='doing' %}selected{% endif %}>进行中</option>
+                  <option value="done" {% if task.status=='done' %}selected{% endif %}>已完成</option>
+                  <option value="cancelled" {% if task.status=='cancelled' %}selected{% endif %}>已取消</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">保存</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-muted">暂无投标任务，可一键生成默认任务。</div>
+    {% endif %}
+  </div>
+</div>

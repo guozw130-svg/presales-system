@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}合同管理 · 检索{% endblock %}
+{% block topbar_title %}合同管理{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('contracts.index') }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>返回合同管理
+</a>
+{% endblock %}
+
+{% block head %}
+<style>
+.badge-check{padding:2px 8px;border-radius:99px;font-size:0.75rem;font-weight:600;}
+</style>
+{% endblock %}
+
+{% block content %}
+  {# ── 合同管理导航 Tab（可复用）── #}
+  <div class="d-flex gap-2 mb-3 border-bottom pb-2">
+    <a href="{{ url_for('contracts.index') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contracts.index' else 'btn-outline-secondary' }}">
+      <i class="bi bi-file-earmark-text me-1"></i>合同列表
+    </a>
+    <a href="{{ url_for('contract_import.search') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contract_import.search' else 'btn-outline-secondary' }}">
+      <i class="bi bi-search me-1"></i>检索合同记录
+    </a>
+    <a href="{{ url_for('contract_import.upload') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contract_import.upload' else 'btn-outline-secondary' }}">
+      <i class="bi bi-file-earmark-excel me-1"></i>导入合同列表
+    </a>
+  </div>
+
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="GET" class="row g-2 align-items-end">
+      <div class="col-12 col-sm-6 col-lg-3">
+        <label class="form-label mb-0" style="font-size:0.78rem;color:#7a7974;">关键字（项目/合同/摘要）</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="text" name="q" class="form-control"
+                 value="{{ request.args.get('q','') }}" placeholder="项目名称、合同名称…">
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label mb-0" style="font-size:0.78rem;color:#7a7974;">项目客户</label>
+        <input type="text" name="client" class="form-control form-control-sm"
+               value="{{ request.args.get('client','') }}" placeholder="客户名">
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label mb-0" style="font-size:0.78rem;color:#7a7974;">有无合同</label>
+        <select name="has_contract" class="form-select form-select-sm">
+          <option value="">全部</option>
+          <option value="有" {{ 'selected' if request.args.get('has_contract')=='有' }}>有</option>
+          <option value="无" {{ 'selected' if request.args.get('has_contract')=='无' }}>无</option>
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label mb-0" style="font-size:0.78rem;color:#7a7974;">金额（万元）</label>
+        <div class="d-flex gap-1 align-items-center">
+          <input type="number" name="amount_min" class="form-control form-control-sm"
+                 value="{{ request.args.get('amount_min','') }}"
+                 placeholder="最小" min="0" step="0.01" style="width:70px;">
+          <span class="text-muted">~</span>
+          <input type="number" name="amount_max" class="form-control form-control-sm"
+                 value="{{ request.args.get('amount_max','') }}"
+                 placeholder="最大" min="0" step="0.01" style="width:70px;">
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label mb-0" style="font-size:0.78rem;color:#7a7974;">签订时间</label>
+        <div class="d-flex gap-1 align-items-center">
+          <input type="text" name="sign_from" class="form-control form-control-sm"
+                 value="{{ request.args.get('sign_from','') }}" placeholder="开始">
+          <span class="text-muted">~</span>
+          <input type="text" name="sign_to" class="form-control form-control-sm"
+                 value="{{ request.args.get('sign_to','') }}" placeholder="结束">
+        </div>
+      </div>
+      {% if batches %}
+      <div class="col-6 col-lg-2">
+        <label class="form-label mb-0" style="font-size:0.78rem;color:#7a7974;">导入批次</label>
+        <select name="batch" class="form-select form-select-sm">
+          <option value="">全部批次</option>
+          {% for b in batches %}
+          <option value="{{ b }}" {{ 'selected' if request.args.get('batch')==b }}>{{ b }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary text-white">
+          <i class="bi bi-search me-1"></i>检索
+        </button>
+        <a href="{{ url_for('contract_import.search') }}"
+           class="btn btn-sm btn-outline-secondary ms-1">重置</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="d-flex align-items-center justify-content-between mb-2">
+  <div class="text-muted" style="font-size:0.82rem;">
+    共找到 <strong>{{ pagination.total }}</strong> 条记录（数据库总计 {{ total }} 条）
+  </div>
+  <div class="text-muted" style="font-size:0.82rem;">
+    第 {{ pagination.page }} / {{ pagination.pages }} 页
+  </div>
+</div>
+
+{% if records %}
+<div class="table-responsive">
+  <table class="table table-hover align-middle" style="font-size:0.82rem;">
+    <thead class="table-light" style="white-space:nowrap;">
+      <tr>
+        <th style="width:40px;">序号</th>
+        <th>项目名称</th>
+        <th>项目客户</th>
+        <th>合同名称</th>
+        <th style="width:90px;">签订时间</th>
+        <th style="width:100px;">金额（万元）</th>
+        <th style="width:70px;">有无合同</th>
+        <th style="width:60px;">收款凭证</th>
+        <th style="width:60px;">验收报告</th>
+        <th style="width:60px;">中标通知</th>
+        <th style="width:50px;">发票</th>
+        <th>联系方式</th>
+        <th style="width:40px;"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in records %}
+      <tr>
+        <td class="text-muted">{{ r.seq_no or loop.index }}</td>
+        <td>
+          <div class="fw-bold text-truncate" style="max-width:160px;" title="{{ r.project_name }}">
+            {{ r.project_name or '—' }}
+          </div>
+          {% if r.summary %}
+          <div class="text-muted text-truncate" style="max-width:160px;font-size:0.75rem;"
+               title="{{ r.summary }}">{{ r.summary }}</div>
+          {% endif %}
+        </td>
+        <td>
+          <span class="text-truncate" style="display:block;max-width:120px;"
+                title="{{ r.client }}">{{ r.client or '—' }}</span>
+        </td>
+        <td>
+          <span class="text-truncate" style="display:block;max-width:160px;"
+                title="{{ r.contract_name }}">{{ r.contract_name or '—' }}</span>
+        </td>
+        <td class="text-muted">{{ r.sign_date or '—' }}</td>
+        <td>
+          {% if r.amount_wan is not none %}
+          <span class="fw-bold"
+            style="color:{% if r.amount_wan>=100 %}#01696f{% elif r.amount_wan>=10 %}#d19900{% else %}#28251d{% endif %};">
+            {{ '%.2f'|format(r.amount_wan) }}
+          </span>
+          {% if r.amount_range %}
+          <div class="text-muted" style="font-size:0.72rem;">{{ r.amount_range }}</div>
+          {% endif %}
+          {% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        {% macro ck(val) %}
+          {% if val and val not in ('','—','无') %}
+            <span class="badge-check" style="background:#d4dfcc;color:#437a22;">有</span>
+          {% else %}
+            <span class="badge-check" style="background:#f3f0ec;color:#bab9b4;">无</span>
+          {% endif %}
+        {% endmacro %}
+        <td>{{ ck(r.has_contract) }}</td>
+        <td>{{ ck(r.payment_receipt) }}</td>
+        <td>{{ ck(r.acceptance) }}</td>
+        <td>{{ ck(r.bid_notice) }}</td>
+        <td>{{ ck(r.invoice) }}</td>
+        <td class="text-muted" style="font-size:0.75rem;">{{ r.contact or '—' }}</td>
+        <td>
+          <form method="POST" action="{{ url_for('contract_import.delete', rid=r.id) }}"
+                onsubmit="return confirm('确认删除此条记录？')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-xs btn-outline-danger" title="删除">
+              <i class="bi bi-trash"></i>
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pagination.pages > 1 %}
+<nav class="d-flex justify-content-center mt-3">
+  <ul class="pagination pagination-sm mb-0">
+    <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+      <a class="page-link"
+         href="{{ url_for('contract_import.search', **dict(request.args, page=pagination.prev_num)) }}">&laquo;</a>
+    </li>
+    {% for p in pagination.iter_pages(left_edge=1,right_edge=1,left_current=2,right_current=2) %}
+      {% if p %}
+        <li class="page-item {{ 'active' if p==pagination.page }}">
+          <a class="page-link"
+             href="{{ url_for('contract_import.search', **dict(request.args, page=p)) }}">{{ p }}</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+      <a class="page-link"
+         href="{{ url_for('contract_import.search', **dict(request.args, page=pagination.next_num)) }}">&raquo;</a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{% else %}
+<div class="card">
+  <div class="card-body text-center py-5 text-muted">
+    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+    暂无匹配记录，
+    <a href="{{ url_for('contract_import.upload') }}">点此导入合同列表</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

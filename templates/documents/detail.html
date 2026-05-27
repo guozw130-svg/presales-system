@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.name }}{% endblock %}
+{% block topbar_title %}文档管理 / 详情{% endblock %}
+{% block topbar_actions %}
+<div class="d-flex gap-2">
+  <button class="btn btn-sm btn-outline-primary"
+          data-bs-toggle="modal" data-bs-target="#modalEdit">
+    <i class="bi bi-pencil me-1"></i>编辑
+  </button>
+  <a href="{{ url_for('documents.download', doc_id=doc.id) }}"
+     class="btn btn-sm btn-primary text-white">
+    <i class="bi bi-download me-1"></i>下载
+  </a>
+  <a href="{{ url_for('documents.index') }}"
+     class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>返回
+  </a>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+
+  <!-- 左侧：预览区 -->
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-eye me-1"></i>文件预览</span>
+        <span class="text-muted" style="font-size:0.78rem;">{{ doc.filename }}</span>
+      </div>
+      <div class="card-body p-0 d-flex flex-column"
+           style="min-height:520px;">
+
+        {# ── PDF ── #}
+        {% if ptype == 'pdf' %}
+        <iframe src="{{ url_for('documents.preview', doc_id=doc.id) }}"
+                class="w-100 border-0 flex-fill" style="min-height:520px;"
+                title="{{ doc.name }}"></iframe>
+
+        {# ── 图片 ── #}
+        {% elif ptype == 'image' %}
+        <div class="d-flex align-items-center justify-content-center p-4 flex-fill"
+             style="background:#f9f8f5;">
+          <img src="{{ url_for('documents.preview', doc_id=doc.id) }}"
+               alt="{{ doc.name }}"
+               style="max-width:100%;max-height:600px;object-fit:contain;
+                      border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.08);">
+        </div>
+
+        {# ── 文本/代码 ── #}
+        {% elif ptype == 'text' %}
+        <div id="textPreviewWrap" class="flex-fill d-flex flex-column"
+             style="min-height:520px;">
+          <div id="textLoading" class="d-flex align-items-center justify-content-center
+               flex-fill text-muted py-5">
+            <div class="spinner-border spinner-border-sm me-2"></div>加载中…
+          </div>
+          <pre id="textContent"
+               class="d-none m-0 p-3 flex-fill overflow-auto"
+               style="font-size:0.82rem;background:#1e1e1e;color:#d4d4d4;
+                      font-family:'Cascadia Code','Consolas',monospace;
+                      border-radius:0 0 8px 8px;line-height:1.6;"></pre>
+        </div>
+
+        {# ── Office 文档 ── #}
+        {% elif ptype == 'office' %}
+        <div class="d-flex flex-column align-items-center justify-content-center
+             text-muted flex-fill p-5">
+          <i class="bi bi-file-earmark-richtext d-block" style="font-size:3.5rem;color:#bab9b4;"></i>
+          <p class="mt-3 mb-1 fw-bold" style="color:#28251d;">Office 文档无法在线预览</p>
+          <p class="mb-4" style="font-size:0.85rem;">
+            Word / Excel / PowerPoint 需下载后使用本地软件打开
+          </p>
+          <a href="{{ url_for('documents.download', doc_id=doc.id) }}"
+             class="btn btn-primary text-white">
+            <i class="bi bi-download me-1"></i>立即下载
+          </a>
+        </div>
+
+        {# ── 其他 ── #}
+        {% else %}
+        <div class="d-flex flex-column align-items-center justify-content-center
+             text-muted flex-fill p-5">
+          <i class="bi bi-file-earmark d-block" style="font-size:3.5rem;color:#bab9b4;"></i>
+          <p class="mt-3 mb-4" style="font-size:0.85rem;">该文件类型暂不支持在线预览</p>
+          <a href="{{ url_for('documents.download', doc_id=doc.id) }}"
+             class="btn btn-primary text-white">
+            <i class="bi bi-download me-1"></i>下载查看
+          </a>
+        </div>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧：元数据 -->
+  <div class="col-lg-4">
+
+    <!-- 基本信息卡 -->
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-info-circle me-1"></i>文档信息</div>
+      <div class="card-body">
+        <dl class="row mb-0" style="font-size:0.875rem;">
+          <dt class="col-4 text-muted">名称</dt>
+          <dd class="col-8 fw-bold">{{ doc.name }}</dd>
+
+          <dt class="col-4 text-muted">分类</dt>
+          <dd class="col-8">
+            {% if type_item %}
+              <span class="badge bg-{{ type_item.color or 'secondary' }}">{{ type_item.label }}</span>
+            {% elif doc.category %}
+              <span class="badge bg-secondary">{{ doc.category.name }}</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </dd>
+
+          <dt class="col-4 text-muted">版本</dt>
+          <dd class="col-8">v{{ doc.version or 1 }}</dd>
+
+          <dt class="col-4 text-muted">到期日</dt>
+          <dd class="col-8">
+            {% if doc.expire_date %}
+              {% if doc.is_expiring_soon %}
+                <span class="text-warning fw-bold">
+                  <i class="bi bi-exclamation-triangle me-1"></i>
+                  {{ doc.expire_date.strftime('%Y-%m-%d') }}（即将到期）
+                </span>
+              {% else %}
+                {{ doc.expire_date.strftime('%Y-%m-%d') }}
+              {% endif %}
+            {% else %}
+              <span class="text-muted">无限期</span>
+            {% endif %}
+          </dd>
+
+          <dt class="col-4 text-muted">上传人</dt>
+          <dd class="col-8">
+            {{ doc.uploader.display_name or doc.uploader.username
+               if doc.uploader else '—' }}
+          </dd>
+
+          <dt class="col-4 text-muted">上传时间</dt>
+          <dd class="col-8">
+            {{ doc.created_at.strftime('%Y-%m-%d %H:%M') if doc.created_at else '—' }}
+          </dd>
+
+          {% if doc.description %}
+          <dt class="col-4 text-muted">备注</dt>
+          <dd class="col-8">{{ doc.description }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+
+    <!-- 操作卡 -->
+    <div class="card">
+      <div class="card-header"><i class="bi bi-gear me-1"></i>操作</div>
+      <div class="card-body d-grid gap-2">
+        <button class="btn btn-outline-primary text-start"
+                data-bs-toggle="modal" data-bs-target="#modalEdit">
+          <i class="bi bi-pencil me-2"></i>修改文档信息
+        </button>
+        <a href="{{ url_for('documents.download', doc_id=doc.id) }}"
+           class="btn btn-outline-secondary text-start">
+          <i class="bi bi-download me-2"></i>下载文件
+        </a>
+        <hr class="my-1">
+        <form method="POST" action="{{ url_for('documents.delete', doc_id=doc.id) }}"
+              onsubmit="return confirm('确认删除文档「{{ doc.name }}」？')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-danger w-100 text-start">
+            <i class="bi bi-trash me-2"></i>删除文档
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══ 编辑 Modal ═══ -->
+<div class="modal fade" id="modalEdit" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('documents.edit', doc_id=doc.id) }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>修改文档信息</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">文档名称 *</label>
+              <input type="text" name="name" class="form-control"
+                     value="{{ doc.name }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">文档分类</label>
+              <select name="doc_type" class="form-select">
+                <option value="">— 无分类 —</option>
+                {% for dt in doc_types %}
+                <option value="{{ dt.value }}"
+                  {{ 'selected' if doc.dict_item_id == dt.id or (doc.category and doc.category.name == dt.label and not doc.dict_item_id) }}>
+                  {{ dt.label }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">
+                到期日期
+                <span class="text-muted ms-1" style="font-size:0.78rem;">留空表示无限期</span>
+              </label>
+              <input type="date" name="expire_date" class="form-control"
+                     value="{{ doc.expire_date.strftime('%Y-%m-%d') if doc.expire_date else '' }}"
+                     >
+            </div>
+            <div class="col-12">
+              <label class="form-label">备注说明</label>
+              <textarea name="description" class="form-control" rows="3"
+                        placeholder="文档用途、版本说明等">{{ doc.description or '' }}</textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary"
+                  data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary text-white">
+            <i class="bi bi-check-lg me-1"></i>保存修改
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if ptype == 'text' %}
+<script>
+fetch("{{ url_for('documents.preview', doc_id=doc.id) }}")
+  .then(r => r.json())
+  .then(data => {
+    const el  = document.getElementById('textContent');
+    const ldr = document.getElementById('textLoading');
+    if (data.content !== undefined) {
+      el.textContent = data.content;
+      el.classList.remove('d-none');
+      ldr.classList.add('d-none');
+    }
+  })
+  .catch(() => {
+    document.getElementById('textLoading').innerHTML =
+      '<span class="text-danger">文件加载失败</span>';
+  });
+</script>
+{% endif %}
+{% endblock %}

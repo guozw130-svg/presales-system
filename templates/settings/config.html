@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}系统参数{% endblock %}
+{% block topbar_title %}系统设置{% endblock %}
+{% block content %}
+{% set active = 'config' %}
+<div class="row g-3">
+  <div class="col-lg-2 col-md-3">
+    <div class="card"><div class="card-body p-2">
+      {% set menu = [
+        ('settings.index',  'bi-person-circle', '个人设置', False),
+        ('settings.config', 'bi-sliders',       '系统参数', True),
+        ('settings.dicts',  'bi-tags',          '字典管理', True),
+        ('settings.users',  'bi-people',        '用户管理', True),
+        ('settings.logs',   'bi-journal-text',  '操作日志', True),
+      ] %}
+      <ul class="list-unstyled mb-0">
+        {% for ep, icon, label, adm in menu %}
+        {% if not adm or current_user.is_admin %}
+        <li class="mb-1">
+          <a href="{{ url_for(ep) }}"
+             class="d-flex align-items-center gap-2 px-3 py-2 rounded text-decoration-none"
+             style="{{ 'background:#cedcd8;color:#01696f;font-weight:600;' if active==ep.split('.')[1] else 'color:#7a7974;' }}">
+            <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+          </a>
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+    </div></div>
+  </div>
+  <div class="col-lg-10 col-md-9">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-sliders me-1"></i>系统参数配置</div>
+      <div class="card-body">
+        <form method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">系统名称</label>
+              <input type="text" name="site_name" class="form-control"
+                     value="{{ cfgs.get('site_name').value if cfgs.get('site_name') else '' }}"
+                     placeholder="预销售管理系统">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">公司名称</label>
+              <input type="text" name="company_name" class="form-control"
+                     value="{{ cfgs.get('company_name').value if cfgs.get('company_name') else '' }}"
+                     placeholder="公司全称">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">最大上传文件 (MB)</label>
+              <input type="number" name="upload_max_mb" class="form-control" min="1" max="500"
+                     value="{{ cfgs.get('upload_max_mb').value if cfgs.get('upload_max_mb') else '50' }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">列表每页条数</label>
+              <input type="number" name="page_size" class="form-control" min="5" max="200"
+                     value="{{ cfgs.get('page_size').value if cfgs.get('page_size') else '20' }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">页脚文字</label>
+              <input type="text" name="footer_text" class="form-control"
+                     value="{{ cfgs.get('footer_text').value if cfgs.get('footer_text') else '' }}"
+                     placeholder="© 2026 公司名称">
+            </div>
+            <div class="col-12 pt-2">
+              <button type="submit" class="btn btn-primary text-white">
+                <i class="bi bi-check-lg me-1"></i>保存参数
+              </button>
+            </div>
+          </div>
+        </form>
+        {% if cfgs %}
+        <hr class="my-4">
+        <p class="text-muted mb-2" style="font-size:0.8rem;">全部参数（只读预览）</p>
+        <div class="table-responsive">
+          <table class="table table-sm" style="font-size:0.82rem;">
+            <thead class="table-light">
+              <tr><th>Key</th><th>名称</th><th>当前值</th><th>更新时间</th></tr>
+            </thead>
+            <tbody>
+              {% for c in cfgs.values() %}
+              <tr>
+                <td class="font-monospace text-muted">{{ c.key }}</td>
+                <td>{{ c.name or '—' }}</td>
+                <td>{{ c.value or '（空）' }}</td>
+                <td class="text-muted">{{ c.updated_at.strftime('%m-%d %H:%M') if c.updated_at else '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

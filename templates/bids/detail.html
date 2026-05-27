@@ -1,0 +1,491 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ bid.project_name }}{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const runningTasks = document.querySelectorAll('.task-running');
+    if (runningTasks.length > 0) {
+        setTimeout(() => {
+            window.location.reload();
+        }, 3000);
+    }
+});
+</script>
+{% endblock %}
+
+{% block topbartitle %}投标详情{% endblock %}
+
+{% block topbaractions %}
+<div class="d-flex gap-2">
+  <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEdit">
+    <i class="bi bi-pencil me-1"></i>编辑
+  </button>
+  <a href="{{ url_for('bids.index') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>返回
+  </a>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-cloud-upload me-1"></i>上传附件</span>
+        <span class="text-muted" style="font-size:.78rem;">支持多个文件</span>
+      </div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('bids.upload_file', bidid=bid.id) }}" enctype="multipart/form-data" id="uploadForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+          <div id="dropZone" class="border border-2 rounded-3 d-flex flex-column align-items-center justify-content-center text-muted mb-3"
+               style="min-height:90px;cursor:pointer;border-color:#d4d1ca;border-style:dashed!important;transition:border-color .2s,background .2s;">
+            <i class="bi bi-upload mb-1"></i>
+            <div style="font-size:.85rem;">
+              拖拽文件到这里，或 <span class="text-primary">点击选择</span>
+            </div>
+          </div>
+          <input type="file" id="fi" name="files" multiple class="d-none" onchange="handleFiles(this.files)">
+          <div id="fileList" class="mb-2"></div>
+          <button type="submit" id="btnUpload" class="btn btn-sm btn-primary text-white" disabled>
+            <i class="bi bi-upload me-1"></i>上传附件
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-magic me-1"></i>商务资料清单生成</span>
+        {% if latest_task %}
+        
+{% if latest_task.status == 'running' %}
+  <span class="badge bg-warning text-dark border task-running">
+    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 解析中...
+  </span>
+{% else %}
+  <span class="badge bg-light text-dark border">最近任务：{{ latest_task.status }}</span>
+{% endif %}
+
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {% if bid.files %}
+        <form method="POST" action="{{ url_for('bids.analyze', bidid=bid.id) }}" class="row g-2 align-items-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+          <div class="col-md-8">
+            <label class="form-label">选择一个招标文件进行解析</label>
+            <select name="bidfileid" class="form-select" required>
+              <option value="">请选择文件</option>
+              {% for f in bid.files %}
+              <option value="{{ f.id }}">{{ f.filename }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-auto">
+            <button type="submit" class="btn btn-primary text-white">
+              <i class="bi bi-stars me-1"></i>生成清单
+            </button>
+          </div>
+        </form>
+
+        {% if latest_task and latest_task.result_summary %}
+        <div class="alert alert-light border mt-3 mb-0" style="font-size:.85rem;">
+          <div class="fw-semibold mb-1">最近解析结果</div>
+          <div class="text-muted">{{ latest_task.result_summary }}</div>
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="text-muted">请先上传招标文件，再生成商务资料清单。</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-list-check me-1"></i>商务资料清单</span>
+        <span class="badge bg-light text-dark border">{{ requirements|length }}</span>
+      </div>
+
+      {% if requirements %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:.84rem;">
+          <thead class="table-light">
+            <tr>
+              <th>材料名称</th>
+              <th style="width:110px;">分类</th>
+              <th style="width:90px;">级别</th>
+              <th>时间/格式要求</th>
+              <th>依据及匹配项</th>
+              <th style="width:110px;">状态</th>
+              <th style="width:120px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for req in requirements %}
+            <tr>
+              <td class="fw-semibold">{{ req.req_name }}</td>
+              <td>{{ req.category or '-' }}</td>
+              <td>
+                {% if req.requiredlevel == 'required' %}
+                  <span class="badge bg-danger">必需</span>
+                {% elif req.requiredlevel == 'conditional' %}
+                  <span class="badge bg-warning text-dark">条件</span>
+                {% else %}
+                  <span class="badge bg-secondary">一般</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if req.timescope %}
+                <div>时间：{{ req.timescope }}</div>
+                {% endif %}
+                {% if req.formatrule %}
+                <div>格式：{{ req.formatrule }}</div>
+                {% endif %}
+                {% if not req.timescope and not req.formatrule %}
+                <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td>
+                <div style="max-width:320px;white-space:normal;">{{ req.sourcequote or '-' }}</div>
+
+                {% set matches = req.matches.all() %}
+                {% if matches %}
+                <div class="mt-2">
+                  {% for m in matches %}
+                    {% if m.matchtype == 'document' and m.document %}
+                    <div class="small text-success">
+                      <i class="bi bi-file-earmark-text me-1"></i>文档：{{ m.document.name }}
+                      {% if m.note %}
+                      <span class="text-danger ms-1">({{ m.note }})</span>
+                      {% endif %}
+                    </div>
+                    {% elif m.matchtype == 'contract_record' and m.contractrecord %}
+                    <div class="small text-primary">
+                      <i class="bi bi-file-earmark-richtext me-1"></i>
+                      合同：{{ m.contractrecord.contractname or m.contractrecord.projectname }}
+                    </div>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+                {% endif %}
+              </td>
+              <td>
+                {% if req.status == 'matched' %}
+                  <span class="badge bg-success">已匹配</span>
+                {% elif req.status == 'missing' %}
+                  <span class="badge bg-danger">缺失</span>
+                {% elif req.status == 'confirmed' %}
+                  <span class="badge bg-primary">已确认</span>
+                {% elif req.status == 'ignored' %}
+                  <span class="badge bg-secondary">忽略</span>
+                {% else %}
+                  <span class="badge bg-warning text-dark">待处理</span>
+                {% endif %}
+              </td>
+              <td>
+                <form method="POST" action="{{ url_for('bids.update_requirement_status', bidid=bid.id, reqid=req.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                  <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="pending" {% if req.status == 'pending' %}selected{% endif %}>待处理</option>
+                    <option value="matched" {% if req.status == 'matched' %}selected{% endif %}>已匹配</option>
+                    <option value="missing" {% if req.status == 'missing' %}selected{% endif %}>缺失</option>
+                    <option value="confirmed" {% if req.status == 'confirmed' %}selected{% endif %}>已确认</option>
+                    <option value="ignored" {% if req.status == 'ignored' %}selected{% endif %}>忽略</option>
+                  </select>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-5">
+        <i class="bi bi-card-checklist d-block fs-2 mb-2 opacity-50"></i>
+        暂未生成商务资料清单
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-paperclip me-1"></i>附件列表</span>
+        <span class="badge bg-light text-dark border">{{ bid.files|length }}</span>
+      </div>
+
+      {% if bid.files %}
+      <div class="list-group list-group-flush">
+        {% for f in bid.files %}
+        {% set ext = f.filename.rsplit('.', 1)[-1].lower() if '.' in f.filename else '' %}
+        {% set icon = {
+          'pdf':'bi-file-earmark-pdf',
+          'doc':'bi-file-earmark-word',
+          'docx':'bi-file-earmark-word',
+          'xls':'bi-file-earmark-excel',
+          'xlsx':'bi-file-earmark-excel',
+          'ppt':'bi-file-earmark-ppt',
+          'pptx':'bi-file-earmark-ppt',
+          'jpg':'bi-file-earmark-image',
+          'jpeg':'bi-file-earmark-image',
+          'png':'bi-file-earmark-image',
+          'zip':'bi-file-earmark-zip',
+          'rar':'bi-file-earmark-zip'
+        }.get(ext, 'bi-file-earmark') %}
+        <div class="list-group-item d-flex align-items-center gap-3 py-2">
+          <i class="bi {{ icon }} text-muted" style="font-size:1.3rem;flex-shrink:0;"></i>
+          <div class="flex-fill min-w-0">
+            <div class="fw-medium text-truncate" style="font-size:.875rem;">{{ f.filename }}</div>
+            <div class="text-muted" style="font-size:.75rem;">
+              {{ f.createdat.strftime('%Y-%m-%d %H:%M') if f.createdat else '' }}
+            </div>
+          </div>
+          <div class="d-flex gap-1 flex-shrink-0">
+            <a href="{{ url_for('bids.download_file', bidid=bid.id, fileid=f.id) }}" class="btn btn-sm btn-outline-primary" title="下载">
+              <i class="bi bi-download"></i>
+            </a>
+            <form method="POST" action="{{ url_for('bids.delete_file', bidid=bid.id, fileid=f.id) }}"
+                  onsubmit="return confirm('确认删除附件：{{ f.filename }}？')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger" title="删除">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-4" style="font-size:.85rem;">
+        <i class="bi bi-folder2-open d-block fs-2 mb-2 text-muted opacity-50"></i>
+        暂无附件
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-body text-center py-4">
+        <span class="badge bg-{{ statuscolor.get(bid.status, 'secondary') }}" style="font-size:1rem;padding:8px 20px;">
+          {{ bid.status_label }}
+        </span>
+        <div class="mt-3">
+          <div class="fw-bold" style="font-size:1.05rem;">{{ bid.project_name }}</div>
+          {% if bid.purchaser %}
+          <div class="text-muted mt-1" style="font-size:.85rem;">{{ bid.purchaser }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-info-circle me-1"></i>项目信息</div>
+      <div class="card-body">
+        <dl class="row mb-0" style="font-size:.875rem;">
+          <dt class="col-5 text-muted">预算</dt>
+          <dd class="col-7 tabular-nums">
+            {% if bid.budget %}{{ '%.2f'|format(bid.budget) }}{% else %}-{% endif %}
+          </dd>
+
+          <dt class="col-5 text-muted">截标时间</dt>
+          <dd class="col-7">
+            {% if bid.bid_deadline %}
+              {% set diff = (bid.bid_deadline.date() - today).days %}
+              {% if diff < 0 %}
+                <span class="text-danger fw-bold">
+                  <i class="bi bi-alarm me-1"></i>{{ bid.bid_deadline.strftime('%Y-%m-%d %H:%M') }}
+                </span>
+              {% elif diff <= 3 %}
+                <span class="text-warning fw-bold">{{ bid.bid_deadline.strftime('%Y-%m-%d %H:%M') }}</span>
+              {% else %}
+                {{ bid.bid_deadline.strftime('%Y-%m-%d %H:%M') }}
+              {% endif %}
+            {% else %}
+              <span class="text-muted">-</span>
+            {% endif %}
+          </dd>
+
+          <dt class="col-5 text-muted">开标日期</dt>
+          <dd class="col-7">{{ bid.open_date.strftime('%Y-%m-%d') if bid.open_date else '-' }}</dd>
+
+          <dt class="col-5 text-muted">负责人</dt>
+          <dd class="col-7">
+            {% if bid.owner %}
+              {{ bid.owner.display_name or bid.owner.username }}
+            {% else %}
+              -
+            {% endif %}
+          </dd>
+
+          <dt class="col-5 text-muted">创建时间</dt>
+          <dd class="col-7" style="font-size:.78rem;">
+            {{ bid.created_at.strftime('%Y-%m-%d %H:%M') if bid.created_at else '-' }}
+          </dd>
+
+          {% if bid.notes %}
+          <dt class="col-5 text-muted">备注</dt>
+          <dd class="col-7" style="white-space:pre-line;">{{ bid.notes }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body d-grid gap-2">
+        <button class="btn btn-outline-primary text-start" data-bs-toggle="modal" data-bs-target="#modalEdit">
+          <i class="bi bi-pencil me-2"></i>编辑项目
+        </button>
+        <a href="{{ url_for('bids.calendar') }}" class="btn btn-outline-secondary text-start">
+          <i class="bi bi-calendar3 me-2"></i>查看日历
+        </a>
+        <hr class="my-1">
+        <form method="POST" action="{{ url_for('bids.delete', bidid=bid.id) }}"
+              onsubmit="return confirm('确认删除项目：{{ bid.project_name }}？')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+          <button type="submit" class="btn btn-outline-danger w-100 text-start">
+            <i class="bi bi-trash me-2"></i>删除项目
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalEdit" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('bids.edit', bidid=bid.id) }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>编辑投标项目</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">项目名称</label>
+              <input type="text" name="projectname" class="form-control" value="{{ bid.project_name }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">采购人</label>
+              <input type="text" name="purchaser" class="form-control" value="{{ bid.purchaser or '' }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">预算</label>
+              <input type="number" name="budget" class="form-control" step="0.01" min="0" value="{{ bid.budget or '' }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">状态</label>
+              <select name="status" class="form-select">
+                {% for k, v in statusmap.items() %}
+                <option value="{{ k }}" {% if bid.status == k %}selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">截标时间</label>
+              <input type="datetime-local" name="biddeadline" class="form-control"
+                     value="{{ bid.bid_deadline.strftime('%Y-%m-%dT%H:%M') if bid.bid_deadline else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">开标日期</label>
+              <input type="date" name="opendate" class="form-control"
+                     value="{{ bid.open_date.strftime('%Y-%m-%d') if bid.open_date else '' }}">
+            </div>
+            <div class="col-12">
+              <label class="form-label">备注</label>
+              <textarea name="notes" class="form-control" rows="3">{{ bid.notes or '' }}</textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary text-white">
+            <i class="bi bi-check-lg me-1"></i>保存修改
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<style>
+#dropZone.drag-over{border-color:#01696f!important;background:#f0f7f7}
+.file-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #edeae5}
+.file-row:last-child{border-bottom:none}
+</style>
+
+<script>
+let selectedFiles = [];
+const dropZone = document.getElementById('dropZone');
+const fi = document.getElementById('fi');
+const fileList = document.getElementById('fileList');
+const btnUpload = document.getElementById('btnUpload');
+const form = document.getElementById('uploadForm');
+
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+
+dropZone.addEventListener('dragleave', () => {
+  dropZone.classList.remove('drag-over');
+});
+
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  handleFiles(e.dataTransfer.files);
+});
+
+dropZone.addEventListener('click', () => fi.click());
+
+function handleFiles(newFiles){
+  for (const f of newFiles){
+    if (!selectedFiles.find(sf => sf.name === f.name && sf.size === f.size)){
+      selectedFiles.push(f);
+    }
+  }
+  renderList();
+}
+
+function removeFile(i){
+  selectedFiles.splice(i, 1);
+  renderList();
+}
+
+function formatSize(b){
+  return b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
+}
+
+function renderList(){
+  fileList.innerHTML = '';
+  btnUpload.disabled = selectedFiles.length === 0;
+
+  selectedFiles.forEach((f, i) => {
+    const row = document.createElement('div');
+    row.className = 'file-row';
+    row.innerHTML = `
+      <i class="bi bi-file-earmark text-muted"></i>
+      <span class="flex-fill text-truncate" style="font-size:.85rem;">${f.name}</span>
+      <span class="text-muted" style="font-size:.75rem;white-space:nowrap;">${formatSize(f.size)}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFile(${i})">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    `;
+    fileList.appendChild(row);
+  });
+}
+
+form.addEventListener('submit', function(){
+  try{
+    const dt = new DataTransfer();
+    selectedFiles.forEach(f => dt.items.add(f));
+    fi.files = dt.files;
+  }catch(e){}
+});
+</script>
+{% endblock %}

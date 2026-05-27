@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ cat.name }} · 字典项{% endblock %}
+{% block topbar_title %}系统设置 / 字典 / {{ cat.name }}{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('settings.dicts') }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>返回字典列表
+</a>
+{% endblock %}
+{% block content %}
+{% set active = 'dicts' %}
+<div class="row g-3">
+  <div class="col-lg-2 col-md-3">
+    <div class="card"><div class="card-body p-2">
+      {% set menu = [
+        ('settings.index',  'bi-person-circle', '个人设置', False),
+        ('settings.config', 'bi-sliders',       '系统参数', True),
+        ('settings.dicts',  'bi-tags',          '字典管理', True),
+        ('settings.users',  'bi-people',        '用户管理', True),
+        ('settings.logs',   'bi-journal-text',  '操作日志', True),
+      ] %}
+      <ul class="list-unstyled mb-0">
+        {% for ep, icon, label, adm in menu %}
+        {% if not adm or current_user.is_admin %}
+        <li class="mb-1">
+          <a href="{{ url_for(ep) }}"
+             class="d-flex align-items-center gap-2 px-3 py-2 rounded text-decoration-none"
+             style="{{ 'background:#cedcd8;color:#01696f;font-weight:600;' if active==ep.split('.')[1] else 'color:#7a7974;' }}">
+            <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+          </a>
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+    </div></div>
+  </div>
+  <div class="col-lg-10 col-md-9">
+
+    <div class="card mb-3" style="border-left:3px solid #01696f;">
+      <div class="card-body py-2 px-3">
+        <span class="fw-bold">{{ cat.name }}</span>
+        <span class="font-monospace text-muted ms-2" style="font-size:0.82rem;">{{ cat.code }}</span>
+        {% if cat.description %}
+          <span class="text-muted ms-2" style="font-size:0.82rem;">· {{ cat.description }}</span>
+        {% endif %}
+        {% if cat.is_system %}
+          <span class="badge ms-2" style="background:#cedcd8;color:#01696f;">系统内置</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-plus-circle me-1"></i>添加字典项</div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('settings.create_dict_item', cid=cat.id) }}"
+              class="row g-2 align-items-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-sm-3">
+            <label class="form-label mb-1" style="font-size:0.8rem;">值 (value) *</label>
+            <input type="text" name="value" class="form-control form-control-sm"
+                   required placeholder="如 active">
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label mb-1" style="font-size:0.8rem;">标签 (label) *</label>
+            <input type="text" name="label" class="form-control form-control-sm"
+                   required placeholder="如 执行中">
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label mb-1" style="font-size:0.8rem;">颜色</label>
+            <select name="color" class="form-select form-select-sm">
+              <option value="secondary">灰色 (secondary)</option>
+              <option value="primary">蓝色 (primary)</option>
+              <option value="success">绿色 (success)</option>
+              <option value="warning">黄色 (warning)</option>
+              <option value="danger">红色 (danger)</option>
+              <option value="info">青色 (info)</option>
+            </select>
+          </div>
+          <div class="col-sm-1">
+            <label class="form-label mb-1" style="font-size:0.8rem;">排序</label>
+            <input type="number" name="sort_order" class="form-control form-control-sm"
+                   value="{{ items|length }}" min="0">
+          </div>
+          <div class="col-sm-2">
+            <button type="submit" class="btn btn-sm btn-primary text-white w-100">
+              <i class="bi bi-plus-lg me-1"></i>添加
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-list-ul me-1"></i>字典项
+        <span class="badge bg-light text-dark border ms-1">{{ items|length }}</span>
+      </div>
+      {% if items %}
+      <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0" style="font-size:0.875rem;">
+          <thead class="table-light">
+            <tr>
+              <th style="width:50px;">排序</th>
+              <th>值</th><th>标签</th>
+              <th style="width:90px;">颜色</th>
+              <th style="width:80px;">状态</th>
+              <th style="width:110px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            <tr style="{{ 'opacity:0.45;' if not item.is_active else '' }}">
+              <td class="text-muted">{{ item.sort_order }}</td>
+              <td class="font-monospace" style="font-size:0.82rem;">{{ item.value }}</td>
+              <td><span class="badge bg-{{ item.color or 'secondary' }}">{{ item.label }}</span></td>
+              <td class="text-muted" style="font-size:0.78rem;">{{ item.color }}</td>
+              <td>
+                {% if item.is_active %}
+                  <span class="badge" style="background:#d4dfcc;color:#437a22;">启用</span>
+                {% else %}
+                  <span class="badge bg-light text-muted border">禁用</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="d-flex gap-1 justify-content-end">
+                  <form method="POST" action="{{ url_for('settings.toggle_dict_item', iid=item.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-warning"
+                            title="{{ '禁用' if item.is_active else '启用' }}">
+                      <i class="bi bi-{{ 'slash-circle' if item.is_active else 'check-circle' }}"></i>
+                    </button>
+                  </form>
+                  <form method="POST" action="{{ url_for('settings.delete_dict_item', iid=item.id) }}"
+                        onsubmit="return confirm('确认删除该字典项？')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-5">
+        <i class="bi bi-inbox d-block fs-3 mb-2"></i>暂无字典项，请在上方添加
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+{% endblock %}

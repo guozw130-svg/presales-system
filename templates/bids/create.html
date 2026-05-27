@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}新建投标项目{% endblock %}
+{% block topbar_title %}投标项目 / 新建{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('bids.index') }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>返回列表
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-xl-9 col-lg-11">
+
+<form method="POST" enctype="multipart/form-data" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <!-- 基本信息 -->
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-info-circle me-1"></i>项目基本信息</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label">项目名称 *</label>
+          <input type="text" name="project_name" class="form-control"
+                 placeholder="请填写完整项目名称" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">采购单位</label>
+          <input type="text" name="purchaser" class="form-control" placeholder="招标方/采购方名称">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">预算金额（万元）</label>
+          <input type="number" name="budget" class="form-control"
+                 step="0.01" min="0" placeholder="0.00">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">初始状态</label>
+          <select name="status" class="form-select">
+            {% for k, v in status_map.items() %}
+            <option value="{{ k }}" {{ 'selected' if k == 0 }}>{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 时间信息 -->
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-calendar-event me-1"></i>关键时间节点</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">
+            投标截止时间
+            <span class="text-danger ms-1">*</span>
+            <span class="text-muted" style="font-size:0.78rem;">（将显示在日历中）</span>
+          </label>
+          <input type="datetime-local" name="bid_deadline" class="form-control">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">
+            开标日期
+            <span class="text-muted" style="font-size:0.78rem;">（将显示在日历中）</span>
+          </label>
+          <input type="date" name="open_date" class="form-control">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 初始文件上传 -->
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-paperclip me-1"></i>上传投标文件 <span class="text-muted">(可选，创建后仍可继续上传)</span></span>
+    </div>
+    <div class="card-body">
+      <div id="dropZone"
+           class="border border-2 rounded-3 d-flex flex-column
+                  align-items-center justify-content-center text-muted mb-3"
+           style="min-height:100px;cursor:pointer;
+                  border-color:#d4d1ca;border-style:dashed!important;">
+        <i class="bi bi-cloud-upload fs-3 mb-1"></i>
+        <div style="font-size:0.9rem;">拖放文件到此处，或
+          <span class="text-primary" onclick="document.getElementById('fileInput').click()">点击选择</span>
+        </div>
+      </div>
+      <input type="file" id="fileInput" name="files" multiple class="d-none"
+             onchange="handleFiles(this.files)">
+      <div id="fileList"></div>
+    </div>
+  </div>
+
+  <!-- 备注 -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <label class="form-label">备注</label>
+      <textarea name="notes" class="form-control" rows="3"
+                placeholder="项目要点、注意事项、评分标准等…"></textarea>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary text-white">
+      <i class="bi bi-check-lg me-1"></i>创建项目
+    </button>
+    <a href="{{ url_for('bids.index') }}" class="btn btn-outline-secondary">取消</a>
+  </div>
+</form>
+</div></div>
+
+<style>
+#dropZone.drag-over { border-color:#01696f!important;background:#f0f7f7; }
+.file-row { display:flex;align-items:center;gap:8px;padding:6px 0;
+            border-bottom:1px solid #edeae5; }
+.file-row:last-child { border-bottom:none; }
+</style>
+<script>
+let selectedFiles = [];
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileList  = document.getElementById('fileList');
+
+dropZone.addEventListener('dragover',  e=>{ e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', ()=> dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e=>{
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  handleFiles(e.dataTransfer.files);
+});
+dropZone.addEventListener('click', e=>{
+  if (e.target === dropZone || e.target.closest('#dropZone') === dropZone)
+    fileInput.click();
+});
+
+function handleFiles(newFiles){
+  for(const f of newFiles)
+    if(!selectedFiles.find(sf=>sf.name===f.name&&sf.size===f.size))
+      selectedFiles.push(f);
+  renderList();
+}
+function removeFile(i){ selectedFiles.splice(i,1); renderList(); }
+function formatSize(b){ return b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB'; }
+function renderList(){
+  fileList.innerHTML='';
+  if(!selectedFiles.length) return;
+  selectedFiles.forEach((f,i)=>{
+    const row=document.createElement('div'); row.className='file-row';
+    row.innerHTML=`<i class="bi bi-file-earmark text-muted"></i>
+      <span class="flex-fill text-truncate" style="font-size:0.85rem;">${f.name}</span>
+      <span class="text-muted" style="font-size:0.75rem;white-space:nowrap;">${formatSize(f.size)}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFile(${i})">
+        <i class="bi bi-x-lg"></i></button>`;
+    fileList.appendChild(row);
+  });
+}
+document.querySelector('form').addEventListener('submit', function(){
+  try{
+    const dt=new DataTransfer();
+    selectedFiles.forEach(f=>dt.items.add(f));
+    fileInput.files=dt.files;
+  }catch(e){}
+});
+</script>
+{% endblock %}

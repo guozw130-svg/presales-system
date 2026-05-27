@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}文档管理{% endblock %}
+{% block topbar_title %}文档管理{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('documents.upload') }}" class="btn btn-sm btn-primary text-white">
+  <i class="bi bi-upload me-1"></i>上传文档
+</a>
+{% endblock %}
+
+{% block content %}
+
+{# 文件图标 macro #}
+{% macro file_icon(filename) %}
+  {%- if filename -%}
+    {%- set ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else '' -%}
+    {%- if ext == 'pdf' %}bi-file-earmark-pdf
+    {%- elif ext in ('doc','docx') %}bi-file-earmark-word
+    {%- elif ext in ('xls','xlsx') %}bi-file-earmark-excel
+    {%- elif ext in ('ppt','pptx') %}bi-file-earmark-ppt
+    {%- elif ext in ('jpg','jpeg','png','gif','webp') %}bi-file-earmark-image
+    {%- elif ext in ('zip','rar','7z') %}bi-file-earmark-zip
+    {%- elif ext in ('txt','md','csv','json') %}bi-file-earmark-text
+    {%- else %}bi-file-earmark{%- endif %}
+  {%- else %}bi-file-earmark{%- endif %}
+{% endmacro %}
+
+<!-- 筛选栏 -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form class="row g-2 align-items-end" method="GET">
+      <div class="col-sm-5">
+        <label class="form-label mb-0" style="font-size:0.78rem;color:#7a7974;">文档名称</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="text" name="q" class="form-control"
+                 value="{{ q }}" placeholder="搜索文档名称…">
+        </div>
+      </div>
+      <div class="col-sm-3">
+        <label class="form-label mb-0" style="font-size:0.78rem;color:#7a7974;">文档分类</label>
+        <select name="doctype" class="form-select form-select-sm">
+          <option value="">全部分类</option>
+          {% for dt in doctypes %}
+          <option value="{{ dt.value }}"
+            {{ 'selected' if selected_type == dt.value }}>{{ dt.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary text-white">筛选</button>
+        <a href="{{ url_for('documents.index') }}"
+           class="btn btn-sm btn-outline-secondary ms-1">重置</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 列表 -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-folder2-open me-1"></i>文档列表</span>
+    <span class="text-muted" style="font-size:0.82rem;">共 {{ pagination.total }} 个</span>
+  </div>
+
+  {% if pagination.items %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" style="font-size:0.875rem;">
+      <thead class="table-light">
+        <tr>
+          <th>文档名称</th>
+          <th style="width:100px;">分类</th>
+          <th style="width:110px;">到期日</th>
+          <th style="width:130px;">上传时间</th>
+          <th style="width:80px;">上传人</th>
+          <th style="width:130px;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in pagination.items %}
+        {% set icon = file_icon(doc.filename) | trim %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi {{ icon }} text-muted" style="font-size:1.2rem;flex-shrink:0;"></i>
+              <div>
+                <div class="fw-bold">
+                  <a href="{{ url_for('documents.detail', doc_id=doc.id) }}"
+                     class="text-decoration-none text-dark">{{ doc.name }}</a>
+                </div>
+                {% if doc.description %}
+                <div class="text-muted" style="font-size:0.75rem;">{{ doc.description }}</div>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+          <td>
+            {% if doc.dict_item %}
+                      <span class="badge bg-{{ doc.dict_item.color or 'secondary' }}" {% if doc.dict_item.color_hex %}style="background-color:{{ doc.dict_item.color_hex }}!important"{% endif %}>
+                        {{ doc.dict_item.label }}
+                      </span>
+                    {% elif doc.category %}
+                      <span class="badge bg-secondary">{{ doc.category.name }}</span>
+                    {% else %}
+                      <span class="badge bg-light text-dark">未分类</span>
+                    {% endif %}
+          </td>
+          <td>
+            {% if doc.expire_date %}
+              {% if doc.is_expiring_soon %}
+                <span class="text-warning fw-bold" style="font-size:0.78rem;">
+                  <i class="bi bi-exclamation-triangle me-1"></i>
+                  {{ doc.expire_date.strftime('%Y-%m-%d') }}
+                </span>
+              {% else %}
+                <span class="text-muted" style="font-size:0.78rem;">
+                  {{ doc.expire_date.strftime('%Y-%m-%d') }}
+                </span>
+              {% endif %}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-muted" style="font-size:0.78rem;">
+            {{ doc.created_at.strftime('%Y-%m-%d %H:%M') if doc.created_at else '—' }}
+          </td>
+          <td class="text-muted" style="font-size:0.82rem;">
+            {{ doc.uploader.display_name or doc.uploader.username
+               if doc.uploader else '—' }}
+          </td>
+          <td>
+            <div class="d-flex gap-1 justify-content-end">
+              <a href="{{ url_for('documents.detail', doc_id=doc.id) }}"
+                 class="btn btn-sm btn-outline-secondary" title="预览/详情">
+                <i class="bi bi-eye"></i>
+              </a>
+              <a href="{{ url_for('documents.download', doc_id=doc.id) }}"
+                 class="btn btn-sm btn-outline-primary" title="下载">
+                <i class="bi bi-download"></i>
+              </a>
+              <form method="POST"
+                    action="{{ url_for('documents.delete', doc_id=doc.id) }}"
+                    onsubmit="return confirm('确认删除文档「{{ doc.name }}」？')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="删除">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <div class="card-footer">
+    <nav class="d-flex justify-content-center">
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+          <a class="page-link"
+             href="{{ url_for('documents.index', **dict(request.args, page=pagination.prev_num)) }}">&laquo;</a>
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1,right_edge=1,left_current=2,right_current=2) %}
+          {% if p %}
+            <li class="page-item {{ 'active' if p==pagination.page }}">
+              <a class="page-link"
+                 href="{{ url_for('documents.index', **dict(request.args, page=p)) }}">{{ p }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+          <a class="page-link"
+             href="{{ url_for('documents.index', **dict(request.args, page=pagination.next_num)) }}">&raquo;</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="card-body text-center text-muted py-5">
+    <i class="bi bi-folder2-open d-block fs-2 mb-2"></i>
+    暂无文档，<a href="{{ url_for('documents.upload') }}">点此上传</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

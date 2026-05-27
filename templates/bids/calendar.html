@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}投标日历{% endblock %}
+{% block topbar_title %}投标日历{% endblock %}
+{% block topbar_actions %}
+<div class="d-flex gap-2">
+  <a href="{{ url_for('bids.index') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-list-ul me-1"></i>列表视图
+  </a>
+  <a href="{{ url_for('bids.create') }}" class="btn btn-sm btn-primary text-white">
+    <i class="bi bi-plus-lg me-1"></i>新建项目
+  </a>
+</div>
+{% endblock %}
+
+{% block head_extra %}
+<!-- FullCalendar 6 -->
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css" rel="stylesheet">
+<style>
+  #calendar { min-height:600px; }
+  .fc .fc-toolbar-title { font-size: 1.1rem; }
+  .fc .fc-event { cursor: pointer; font-size: 0.78rem; padding: 1px 4px; }
+  .fc .fc-event-title { font-weight: 500; }
+  .fc-daygrid-event-dot { display: none; }
+  /* 弹出卡样式 */
+  #eventPopup {
+    position: fixed; z-index: 9999; min-width: 260px; max-width: 320px;
+    background: var(--color-surface, #fff);
+    border: 1px solid var(--color-border, #ddd);
+    border-radius: 10px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.15);
+    padding: 0;
+    display: none;
+  }
+  .popup-header { padding: 10px 14px 8px; border-radius: 10px 10px 0 0; color: #fff; }
+  .popup-body { padding: 10px 14px 14px; font-size: 0.85rem; }
+  .popup-close { float:right; cursor:pointer; opacity:.8; }
+  .popup-close:hover { opacity:1; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span><i class="bi bi-calendar3 me-1"></i>投标日历</span>
+    <div class="d-flex align-items-center gap-3" style="font-size:0.78rem;color:#7a7974;">
+      <span><span style="display:inline-block;width:12px;height:12px;border-radius:2px;
+            background:#e67e22;margin-right:4px;"></span>投标截止</span>
+      <span><span style="display:inline-block;width:12px;height:12px;border-radius:2px;
+            background:#198754;margin-right:4px;"></span>开标日期</span>
+    </div>
+  </div>
+  <div class="card-body">
+    <div id="calendar"></div>
+  </div>
+</div>
+
+<!-- 事件弹窗 -->
+<div id="eventPopup">
+  <div class="popup-header" id="popupHeader">
+    <span id="popupType" style="font-size:0.75rem;opacity:.85;"></span>
+    <span class="popup-close" onclick="closePopup()">✕</span>
+    <div id="popupTitle" class="fw-bold mt-1" style="font-size:0.95rem;line-height:1.3;"></div>
+  </div>
+  <div class="popup-body">
+    <div id="popupBody"></div>
+    <a id="popupLink" href="#" class="btn btn-sm btn-primary text-white mt-2 w-100">
+      <i class="bi bi-arrow-right me-1"></i>查看项目详情
+    </a>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const calEl = document.getElementById('calendar');
+  const calendar = new FullCalendar.Calendar(calEl, {
+    locale: 'zh-cn',
+    initialView: 'dayGridMonth',
+    height: 'auto',
+    headerToolbar: {
+      left:   'prev,next today',
+      center: 'title',
+      right:  'dayGridMonth,timeGridWeek,listMonth'
+    },
+    buttonText: { today:'今天', month:'月', week:'周', list:'列表' },
+    events: '{{ url_for("bids.calendar_data") }}',
+    eventDidMount: function(info) {
+      info.el.title = info.event.title.replace(/^[⏰📋] /, '');
+    },
+    eventClick: function(info) {
+      showPopup(info.event, info.el, info.jsEvent);
+    },
+    // 日期格式
+    dayHeaderFormat: { weekday: 'short' },
+    eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+    noEventsContent: '暂无投标事项',
+  });
+  calendar.render();
+
+  // ── 弹窗逻辑 ──
+  const popup     = document.getElementById('eventPopup');
+  const popHeader = document.getElementById('popupHeader');
+  const popType   = document.getElementById('popupType');
+  const popTitle  = document.getElementById('popupTitle');
+  const popBody   = document.getElementById('popupBody');
+  const popLink   = document.getElementById('popupLink');
+
+  function showPopup(event, el, jsEvent) {
+    const p    = event.extendedProps;
+    popHeader.style.background = event.backgroundColor || '#555';
+    popType.textContent  = p.type || '';
+    popTitle.textContent = event.title.replace(/^[⏰📋] /, '');
+    popBody.innerHTML    = `
+      <div class="mb-1"><strong>采购单位：</strong>${p.purchaser || '—'}</div>
+      <div class="mb-1"><strong>状态：</strong>${p.status || '—'}</div>
+      <div><strong>${p.type}：</strong>${event.startStr.replace('T',' ').slice(0,16)}</div>`;
+    popLink.href = '/bids/' + p.bid_id;
+
+    // 定位弹窗
+    const rect = el.getBoundingClientRect();
+    let top  = rect.bottom + window.scrollY + 8;
+    let left = rect.left   + window.scrollX;
+    popup.style.display = 'block';
+    const pw = popup.offsetWidth;
+    if (left + pw > window.innerWidth - 16) left = window.innerWidth - pw - 16;
+    if (top + popup.offsetHeight > window.scrollY + window.innerHeight - 16)
+      top = rect.top + window.scrollY - popup.offsetHeight - 8;
+    popup.style.top  = top  + 'px';
+    popup.style.left = left + 'px';
+
+    jsEvent.stopPropagation();
+  }
+
+  window.closePopup = function(){ popup.style.display='none'; };
+  document.addEventListener('click', function(e){
+    if(!popup.contains(e.target)) popup.style.display='none';
+  });
+});
+</script>
+{% endblock %}

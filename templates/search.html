@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}搜索结果{% endblock %}
+{% block topbar_title %}全局搜索{% endblock %}
+
+{% block topbar_actions %}
+<form class="d-flex" method="GET" action="{{ url_for('search.index') }}">
+  <div class="input-group input-group-sm" style="width:280px;">
+    <input type="text" name="q" class="form-control" value="{{ q or '' }}" placeholder="搜索文档、合同、项目…">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i></button>
+  </div>
+</form>
+{% endblock %}
+
+{% block content %}
+{% if q %}
+  <p class="text-muted mb-4" style="font-size:0.875rem;">
+    搜索 "<strong>{{ q }}</strong>"，共找到
+    {{ (results.documents|length) + (results.contracts|length) + (results.bids|length) }} 条结果
+  </p>
+
+  {# Documents #}
+  {% if results.documents %}
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-file-earmark-text me-1"></i>文档资料（{{ results.documents|length }}）</div>
+    <ul class="list-group list-group-flush">
+      {% for d in results.documents %}
+      <li class="list-group-item py-2 px-3">
+        <a href="{{ url_for('documents.detail', doc_id=d.id) }}" class="text-decoration-none fw-500">{{ d.name }}</a>
+        <span class="ms-2 text-muted" style="font-size:0.8rem;">{{ d.category.name if d.category else '未分类' }}</span>
+        {% if d.is_expiring_soon %}<span class="badge badge-status-warning ms-1" style="font-size:0.72rem;">即将到期</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {# Contracts #}
+  {% if results.contracts %}
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-file-earmark-richtext me-1"></i>合同（{{ results.contracts|length }}）</div>
+    <ul class="list-group list-group-flush">
+      {% for c in results.contracts %}
+      <li class="list-group-item py-2 px-3">
+        <a href="{{ url_for('contracts.detail', contract_id=c.id) }}" class="text-decoration-none fw-500">{{ c.name }}</a>
+        <span class="ms-2 text-muted" style="font-size:0.8rem;">{{ c.party_b or '' }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {# Bids #}
+  {% if results.bids %}
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-briefcase me-1"></i>投标项目（{{ results.bids|length }}）</div>
+    <ul class="list-group list-group-flush">
+      {% for b in results.bids %}
+      <li class="list-group-item py-2 px-3">
+        <a href="{{ url_for('bids.detail', bidid=b.id) }}" class="text-decoration-none fw-500">{{ b.project_name }}</a>
+        <span class="ms-2 badge rounded-pill" style="background:#c6d8e4;color:#0b3751;font-size:0.72rem;">{{ b.status_label }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if not (results.documents or results.contracts or results.bids) %}
+  <div class="card"><div class="card-body text-center py-5 text-muted">
+    <i class="bi bi-search fs-2 d-block mb-2"></i>未找到与 "{{ q }}" 相关的内容
+  </div></div>
+  {% endif %}
+{% else %}
+  <div class="card"><div class="card-body text-center py-5 text-muted">
+    <i class="bi bi-search fs-2 d-block mb-2"></i>请在顶部搜索框中输入关键词
+  </div></div>
+{% endif %}
+{% endblock %}

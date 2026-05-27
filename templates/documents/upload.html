@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}上传文档{% endblock %}
+{% block topbar_title %}上传文档{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('documents.index') }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>返回列表
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-xl-7 col-lg-9">
+<form method="POST" enctype="multipart/form-data" id="uploadForm" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  {# 基本信息 #}
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-info-circle me-1"></i>基本信息</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">文档类型</label>
+          <select name="doctype" class="form-select">
+            <option value="">— 不分类 —</option>
+            {% for dt in doctypes %}
+            <option value="{{ dt.value }}">{{ dt.label }}</option>
+            {% endfor %}
+          </select>
+          {% if not doctypes %}
+          <div class="form-text text-warning">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            暂无文档类型，请
+            <a href="{{ url_for('settings.dict_items', cid=dict_cat_id) if dict_cat_id else url_for('settings.dicts') }}"
+               target="_blank">前往设置添加</a>
+          </div>
+          {% endif %}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">备注 <span class="text-muted">(可选)</span></label>
+          <input type="text" name="description" class="form-control" placeholder="简短说明…">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# 选择文件 #}
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-paperclip me-1"></i>选择文件</span>
+      <span class="text-muted" style="font-size:.78rem">单文件最大 {{ upload_max_mb }} MB</span>
+    </div>
+    <div class="card-body">
+      <div id="dropZone" class="border border-2 rounded-3 d-flex flex-column
+           align-items-center justify-content-center text-muted mb-3"
+           style="min-height:130px;border-style:dashed!important;
+                  border-color:#d4d1ca;transition:border-color .2s,background .2s;cursor:pointer">
+        <i class="bi bi-cloud-upload fs-2 mb-2"></i>
+        <div>拖拽文件到此处，或
+          <label for="fileInput" class="text-primary"
+                 style="cursor:pointer;text-decoration:underline">点击选择文件</label>
+        </div>
+        <div style="font-size:.78rem;margin-top:4px">支持多选</div>
+      </div>
+
+      {# 真实 input，label 直接触发，不需要 JS click() #}
+      <input type="file" id="fileInput" name="files" multiple
+             class="d-none" onchange="renderList(this.files)">
+
+      <div id="fileListWrap" class="d-none">
+        <div id="fileCount" class="text-muted mb-2" style="font-size:.82rem"></div>
+        <div id="fileList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary text-white px-4"
+            id="btnSubmit" disabled>
+      <i class="bi bi-upload me-1"></i>确认上传
+    </button>
+    <a href="{{ url_for('documents.index') }}" class="btn btn-outline-secondary">取消</a>
+  </div>
+</form>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+#dropZone.drag-over{border-color:#01696f!important;background:#f0f7f7}
+.file-row{display:flex;align-items:center;gap:8px;padding:8px 0;
+          border-bottom:1px solid #edeae5;font-size:.82rem}
+.file-row:last-child{border-bottom:none}
+.file-icon{font-size:1.3rem;color:#7a7974;flex-shrink:0}
+.file-name-input{flex:1;min-width:0}
+.file-size{font-size:.72rem;color:#bab9b4;white-space:nowrap;flex-shrink:0}
+</style>
+<script>
+const dropZone  = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileList  = document.getElementById('fileList');
+const fileCount = document.getElementById('fileCount');
+const wrap      = document.getElementById('fileListWrap');
+const btnSubmit = document.getElementById('btnSubmit');
+
+// 拖拽支持
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault(); dropZone.classList.add('drag-over');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  try {
+    const dt = new DataTransfer();
+    [...(fileInput.files||[]), ...e.dataTransfer.files].forEach(f => dt.items.add(f));
+    fileInput.files = dt.files;
+  } catch(_) {}
+  renderList(fileInput.files);
+});
+
+const EXT_ICON = {
+  pdf:'bi-file-earmark-pdf', doc:'bi-file-earmark-word', docx:'bi-file-earmark-word',
+  xls:'bi-file-earmark-excel', xlsx:'bi-file-earmark-excel',
+  ppt:'bi-file-earmark-ppt',  pptx:'bi-file-earmark-ppt',
+  jpg:'bi-file-earmark-image', jpeg:'bi-file-earmark-image',
+  png:'bi-file-earmark-image', gif:'bi-file-earmark-image',
+  zip:'bi-file-earmark-zip',  rar:'bi-file-earmark-zip',
+  txt:'bi-file-earmark-text', csv:'bi-file-earmark-text',
+};
+const icon = n => { const e=(n.split('.').pop()||'').toLowerCase(); return EXT_ICON[e]||'bi-file-earmark'; };
+const fmt  = b => b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB';
+const key  = n => 'docname_'+n.replace(/[^a-zA-Z0-9\-_.]/g,'_');
+
+function renderList(files) {
+  fileList.innerHTML = '';
+  if (!files || !files.length) {
+    wrap.classList.add('d-none'); btnSubmit.disabled = true; return;
+  }
+  wrap.classList.remove('d-none');
+  fileCount.textContent = '已选择 ' + files.length + ' 个文件';
+  btnSubmit.disabled = false;
+  [...files].forEach(f => {
+    const base = f.name.replace(/\.[^.]+$/, '');
+    const row  = document.createElement('div');
+    row.className = 'file-row';
+    row.innerHTML =
+      `<i class="bi ${icon(f.name)} file-icon"></i>` +
+      `<input type="text" name="${key(f.name)}"
+              class="form-control form-control-sm file-name-input"
+              value="${base.replace(/"/g,'&quot;')}" placeholder="文档显示名称">` +
+      `<span class="file-size">${fmt(f.size)}</span>`;
+    fileList.appendChild(row);
+  });
+}
+</script>
+{% endblock %}

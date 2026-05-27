@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}合同管理 · 导入{% endblock %}
+{% block topbar_title %}合同管理{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('contracts.index') }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>返回合同管理
+</a>
+{% endblock %}
+
+{% block content %}
+  {# ── 合同管理导航 Tab（可复用）── #}
+  <div class="d-flex gap-2 mb-3 border-bottom pb-2">
+    <a href="{{ url_for('contracts.index') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contracts.index' else 'btn-outline-secondary' }}">
+      <i class="bi bi-file-earmark-text me-1"></i>合同列表
+    </a>
+    <a href="{{ url_for('contract_import.search') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contract_import.search' else 'btn-outline-secondary' }}">
+      <i class="bi bi-search me-1"></i>检索合同记录
+    </a>
+    <a href="{{ url_for('contract_import.upload') }}"
+       class="btn btn-sm {{ 'btn-primary text-white' if request.endpoint=='contract_import.upload' else 'btn-outline-secondary' }}">
+      <i class="bi bi-file-earmark-excel me-1"></i>导入合同列表
+    </a>
+  </div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-upload me-1"></i>上传合同列表文件</div>
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label">选择 Excel 文件
+              <span class="text-muted" style="font-size:0.8rem;">（.xlsx / .xls）</span>
+            </label>
+            <input type="file" name="file" class="form-control"
+                   accept=".xlsx,.xls" required>
+            <div class="form-text">
+              请使用标准合同列表模板，表头需包含：
+              <span class="text-primary">项目名称、项目客户、合同名称、签订时间、金额（万元）</span> 等列。
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary text-white">
+            <i class="bi bi-cloud-upload me-1"></i>开始导入
+          </button>
+        </form>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><i class="bi bi-table me-1"></i>支持的模板字段</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0" style="font-size:0.82rem;">
+          <thead class="table-light"><tr><th>Excel 列名</th><th>说明</th><th>类型</th></tr></thead>
+          <tbody>
+            <tr><td>序号</td><td>记录序号</td><td class="text-muted">文本</td></tr>
+            <tr><td class="fw-bold">项目名称</td><td>关键字检索</td><td class="text-muted">文本</td></tr>
+            <tr><td class="fw-bold">项目客户</td><td>可筛选</td><td class="text-muted">文本</td></tr>
+            <tr><td class="fw-bold">合同名称</td><td>关键字检索</td><td class="text-muted">文本</td></tr>
+            <tr><td>签订时间</td><td>日期范围筛选</td><td class="text-muted">日期</td></tr>
+            <tr><td>金额区间</td><td>文字描述</td><td class="text-muted">文本</td></tr>
+            <tr><td class="fw-bold">金额（万元）</td><td>范围筛选</td><td class="text-muted">数字</td></tr>
+            <tr><td>联系方式</td><td>—</td><td class="text-muted">文本</td></tr>
+            <tr><td>有无合同</td><td>可筛选</td><td class="text-muted">文本</td></tr>
+            <tr><td>收款凭证</td><td>—</td><td class="text-muted">文本</td></tr>
+            <tr><td>验收报告</td><td>—</td><td class="text-muted">文本</td></tr>
+            <tr><td>中标通知</td><td>—</td><td class="text-muted">文本</td></tr>
+            <tr><td>发票</td><td>—</td><td class="text-muted">文本</td></tr>
+            <tr><td class="fw-bold">内容概述</td><td>关键字检索</td><td class="text-muted">文本</td></tr>
+            <tr><td>备注</td><td>—</td><td class="text-muted">文本</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-3" style="border-left:3px solid #01696f;">
+      <div class="card-body py-2 px-3">
+        <span class="text-muted" style="font-size:0.875rem;">数据库中共有合同记录</span>
+        <span class="fw-bold fs-5 ms-2">{{ total }}</span>
+        <span class="text-muted" style="font-size:0.875rem;"> 条</span>
+        <a href="{{ url_for('contract_import.search') }}"
+           class="btn btn-xs btn-outline-primary ms-3">查看全部</a>
+      </div>
+    </div>
+    {% if batches %}
+    <div class="card">
+      <div class="card-header"><i class="bi bi-layers me-1"></i>已导入批次</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0" style="font-size:0.82rem;">
+          <thead class="table-light">
+            <tr><th>文件名</th><th style="width:60px;">条数</th><th style="width:80px;"></th></tr>
+          </thead>
+          <tbody>
+            {% for batch_name, cnt in batches %}
+            <tr>
+              <td class="text-truncate" style="max-width:200px;" title="{{ batch_name }}">
+                <i class="bi bi-file-earmark-excel text-success me-1"></i>{{ batch_name }}
+              </td>
+              <td>{{ cnt }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('contract_import.batch_delete') }}"
+                      onsubmit="return confirm('确认删除批次「{{ batch_name }}」的 {{ cnt }} 条记录？')">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="batch" value="{{ batch_name }}">
+                  <button type="submit" class="btn btn-xs btn-outline-danger">
+                    <i class="bi bi-trash"></i> 删除
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}{% if contract %}{{ contract.name }}{% else %}新建合同{% endif %} - 合同管理{% endblock %}
+{% block topbar_title %}{% if contract %}合同详情{% else %}新建合同{% endif %}{% endblock %}
+
+{% block content %}
+{% if not contract %}
+{# ══ 创建表单 ══ #}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">填写合同信息</div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('contracts.create') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label">合同名称 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control" required placeholder="请输入合同名称">
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">甲方</label>
+              <input type="text" name="party_a" class="form-control" placeholder="甲方名称">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">乙方</label>
+              <input type="text" name="party_b" class="form-control" placeholder="乙方名称">
+            </div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">合同金额（元）</label>
+              <input type="number" name="amount" class="form-control" step="0.01" min="0" placeholder="0.00">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">合同状态</label>
+              <select name="status" class="form-select">
+                <option value="执行中" selected>执行中</option>
+                <option value="已完成">已完成</option>
+                <option value="已终止">已终止</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">签署日期</label>
+              <input type="date" name="sign_date" class="form-control">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">到期日期</label>
+              <input type="date" name="expire_date" class="form-control">
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label">备注说明</label>
+            <textarea name="description" class="form-control" rows="3" placeholder="备注（选填）"></textarea>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary text-white">
+              <i class="bi bi-check-lg me-1"></i>保存合同
+            </button>
+            <a href="{{ url_for('contracts.index') }}" class="btn btn-outline-secondary">取消</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+{# ══ 合同详情 ══ #}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span>{{ contract.name }}</span>
+        {% set sc = {'执行中':'badge-status-active','已完成':'bg-secondary text-white','已终止':'badge-status-danger'} %}
+        <span class="badge {{ sc.get(contract.status,'bg-light text-dark border') }}">{{ contract.status or '—' }}</span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0" style="font-size:0.875rem;">
+          <dt class="col-sm-3 text-muted">合同名称</dt><dd class="col-sm-9">{{ contract.name }}</dd>
+          <dt class="col-sm-3 text-muted">甲方</dt><dd class="col-sm-9">{{ contract.party_a or '—' }}</dd>
+          <dt class="col-sm-3 text-muted">乙方</dt><dd class="col-sm-9">{{ contract.party_b or '—' }}</dd>
+          <dt class="col-sm-3 text-muted">合同金额</dt>
+          <dd class="col-sm-9">
+            {% if contract.amount %}<strong>¥{{ "{:,.2f}".format(contract.amount) }}</strong>{% else %}—{% endif %}
+          </dd>
+          <dt class="col-sm-3 text-muted">签署日期</dt>
+          <dd class="col-sm-9">{{ contract.sign_date.strftime('%Y-%m-%d') if contract.sign_date else '—' }}</dd>
+          <dt class="col-sm-3 text-muted">到期日期</dt>
+          <dd class="col-sm-9">
+            {% if contract.expire_date %}
+              <span class="{{ 'text-danger fw-500' if contract.is_expiring_soon else '' }}">
+                {{ contract.expire_date.strftime('%Y-%m-%d') }}
+              </span>
+              {% if contract.is_expiring_soon %}
+                <span class="badge badge-status-warning ms-1">即将到期</span>
+              {% endif %}
+            {% else %}—{% endif %}
+          </dd>
+          {% if contract.description %}
+          <dt class="col-sm-3 text-muted">备注</dt><dd class="col-sm-9">{{ contract.description }}</dd>
+          {% endif %}
+          <dt class="col-sm-3 text-muted">创建时间</dt>
+          <dd class="col-sm-9 text-muted">
+            {{ contract.created_at.strftime('%Y-%m-%d %H:%M') if contract.created_at else '—' }}
+          </dd>
+        </dl>
+      </div>
+    </div>
+
+    {% if current_user.is_authenticated and current_user.is_admin %}
+    <div class="card">
+      <div class="card-header">
+        <button class="btn btn-link p-0 text-decoration-none fw-600"
+                type="button" data-bs-toggle="collapse" data-bs-target="#editForm">
+          <i class="bi bi-pencil-square me-1"></i>编辑合同信息
+        </button>
+      </div>
+      <div id="editForm" class="collapse">
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('contracts.edit', contract_id=contract.id) }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+              <label class="form-label">合同名称 <span class="text-danger">*</span></label>
+              <input type="text" name="name" class="form-control" required value="{{ contract.name }}">
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">甲方</label>
+                <input type="text" name="party_a" class="form-control" value="{{ contract.party_a or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">乙方</label>
+                <input type="text" name="party_b" class="form-control" value="{{ contract.party_b or '' }}">
+              </div>
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">合同金额（元）</label>
+                <input type="number" name="amount" class="form-control" step="0.01"
+                       value="{{ contract.amount or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">合同状态</label>
+                <select name="status" class="form-select">
+                  {% for s in ['执行中','已完成','已终止'] %}
+                  <option value="{{ s }}" {{ 'selected' if contract.status == s else '' }}>{{ s }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">签署日期</label>
+                <input type="date" name="sign_date" class="form-control"
+                       value="{{ contract.sign_date.strftime('%Y-%m-%d') if contract.sign_date else '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">到期日期</label>
+                <input type="date" name="expire_date" class="form-control"
+                       value="{{ contract.expire_date.strftime('%Y-%m-%d') if contract.expire_date else '' }}">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">备注说明</label>
+              <textarea name="description" class="form-control" rows="2">{{ contract.description or '' }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary text-white">
+              <i class="bi bi-check-lg me-1"></i>保存修改
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">操作</div>
+      <div class="card-body d-grid gap-2">
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        <form method="POST" action="{{ url_for('contracts.delete', contract_id=contract.id) }}"
+              onsubmit="return confirm('确认删除此合同？此操作不可恢复。')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-danger w-100">
+            <i class="bi bi-trash me-1"></i>删除合同
+          </button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('contracts.index') }}" class="btn btn-outline-secondary">
+          <i class="bi bi-arrow-left me-1"></i>返回列表
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

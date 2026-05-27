@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}编辑模板{% endblock %}
+{% block topbar_title %}编辑技术模板{% endblock %}
+{% block topbar_actions %}
+<a href="{{ url_for('templatesbp.index') }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>返回列表
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header">
+        <i class="bi bi-pencil me-1"></i>编辑模板信息
+      </div>
+      <div class="card-body">
+        <form method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">模板名称 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control"
+                   value="{{ t.name }}" required>
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label fw-semibold">描述</label>
+            <textarea name="description" class="form-control" rows="3">{{ t.description or '' }}</textarea>
+          </div>
+
+          {% if t.filename %}
+          <div class="mb-4 p-3 bg-light rounded" style="font-size:.82rem;">
+            <i class="bi bi-paperclip me-1 text-muted"></i>当前文件：
+            <a href="{{ url_for('templatesbp.download', tmpl_id=t.id) }}">
+              {{ t.name }}
+            </a>
+            <span class="text-muted ms-1">（编辑不会更换文件）</span>
+          </div>
+          {% endif %}
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary text-white px-4">
+              <i class="bi bi-check-lg me-1"></i>保存修改
+            </button>
+            <a href="{{ url_for('templatesbp.index') }}"
+               class="btn btn-outline-secondary">取消</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

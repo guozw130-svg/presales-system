@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}合同管理{% endblock %}
+{% block topbar_title %}合同管理{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex gap-2">
+  <a href="{{ url_for('contracts.index') }}" class="btn btn-sm
+     {{ 'btn-primary text-white' if request.endpoint == 'contracts.index' else 'btn-outline-secondary' }}">
+    <i class="bi bi-file-earmark-text me-1"></i>合同列表
+  </a>
+  <a href="{{ url_for('contract_import.search') }}" class="btn btn-sm
+     {{ 'btn-primary text-white' if request.endpoint == 'contract_import.search' else 'btn-outline-secondary' }}">
+    <i class="bi bi-search me-1"></i>检索合同记录
+  </a>
+  <a href="{{ url_for('contract_import.upload') }}" class="btn btn-sm
+     {{ 'btn-primary text-white' if request.endpoint == 'contract_import.upload' else 'btn-outline-secondary' }}">
+    <i class="bi bi-file-earmark-excel me-1"></i>导入合同列表
+  </a>
+  <a href="{{ url_for('contracts.create') }}" class="btn btn-sm btn-success text-white">
+    <i class="bi bi-plus-lg me-1"></i>新增合同
+  </a>
+</div>
+{% endblock %}
+
+{% block content %}
+
+{# ── 统计卡片 ── #}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="card h-100" style="border-left:3px solid #01696f;">
+      <div class="card-body py-2 px-3">
+        <div class="text-muted" style="font-size:0.75rem;">合同总数</div>
+        <div class="fw-bold fs-4">{{ contracts|length if contracts is defined else '—' }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100" style="border-left:3px solid #437a22;">
+      <div class="card-body py-2 px-3">
+        <div class="text-muted" style="font-size:0.75rem;">导入记录总数</div>
+        <div class="fw-bold fs-4" id="importTotal">—</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-body py-2 px-3 d-flex align-items-center gap-3 flex-wrap">
+        <span class="text-muted" style="font-size:0.82rem;">快速入口</span>
+        <a href="{{ url_for('contract_import.upload') }}"
+           class="btn btn-sm btn-outline-success">
+          <i class="bi bi-upload me-1"></i>上传 Excel
+        </a>
+        <a href="{{ url_for('contract_import.search') }}"
+           class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-funnel me-1"></i>多条件检索
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── 原有合同列表内容（保留原模板中 {% if contracts %} 以下的表格代码）── #}
+{% if contracts is defined and contracts %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" style="font-size:0.875rem;">
+      <thead class="table-light">
+        <tr>
+          <th>合同名称</th>
+          <th>客户</th>
+          <th>金额</th>
+          <th>签订日期</th>
+          <th>状态</th>
+          <th style="width:100px;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in contracts %}
+        <tr>
+          <td class="fw-bold">{{ c.name or c.contract_name or '—' }}</td>
+          <td>{{ c.client or c.customer or '—' }}</td>
+          <td>{{ c.amount or '—' }}</td>
+          <td class="text-muted">{{ c.sign_date or c.date or '—' }}</td>
+          <td>
+            <span class="badge bg-light text-dark border">{{ c.status or '—' }}</span>
+          </td>
+          <td>
+            <a href="{{ url_for('contracts.detail', contract_id=c.id) }}"
+               class="btn btn-sm btn-outline-secondary">查看</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% elif contracts is defined %}
+<div class="card">
+  <div class="card-body text-center py-5 text-muted">
+    <i class="bi bi-file-earmark-text fs-2 d-block mb-2"></i>
+    暂无合同记录，
+    <a href="{{ url_for('contracts.create') }}">点此新增</a> 或
+    <a href="{{ url_for('contract_import.upload') }}">导入 Excel 列表</a>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 异步获取导入统计数字
+fetch('/contracts/import-stats')
+  .then(r => r.ok ? r.json() : null)
+  .then(d => {
+    if (d && d.total !== undefined) {
+      document.getElementById('importTotal').textContent = d.total;
+    }
+  }).catch(() => {});
+</script>
+{% endblock %}

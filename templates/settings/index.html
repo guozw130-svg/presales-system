@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}个人设置{% endblock %}
+{% block topbar_title %}系统设置{% endblock %}
+{% block content %}
+{% set active = 'index' %}
+<div class="row g-3">
+  <div class="col-lg-2 col-md-3">
+    <div class="card"><div class="card-body p-2">
+      {% set menu = [
+        ('settings.index',  'bi-person-circle', '个人设置', False),
+        ('settings.config', 'bi-sliders',       '系统参数', True),
+        ('settings.dicts',  'bi-tags',          '字典管理', True),
+        ('settings.users',  'bi-people',        '用户管理', True),
+        ('settings.logs',   'bi-journal-text',  '操作日志', True),
+      ] %}
+      <ul class="list-unstyled mb-0">
+        {% for ep, icon, label, adm in menu %}
+        {% if not adm or current_user.is_admin %}
+        <li class="mb-1">
+          <a href="{{ url_for(ep) }}"
+             class="d-flex align-items-center gap-2 px-3 py-2 rounded text-decoration-none"
+             style="{{ 'background:#cedcd8;color:#01696f;font-weight:600;' if active==ep.split('.')[1] else 'color:#7a7974;' }}">
+            <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+          </a>
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+    </div></div>
+  </div>
+  <div class="col-lg-10 col-md-9">
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-person me-1"></i>个人信息</div>
+      <div class="card-body">
+        <form method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="profile">
+          <div class="mb-3">
+            <label class="form-label">用户名</label>
+            <input class="form-control" value="{{ current_user.username }}" disabled>
+            <div class="form-text">用户名不可修改</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">显示名称</label>
+            <input type="text" name="display_name" class="form-control"
+                   value="{{ current_user.display_name or '' }}" placeholder="姓名/昵称">
+          </div>
+          <button type="submit" class="btn btn-primary text-white">
+            <i class="bi bi-check-lg me-1"></i>保存
+          </button>
+        </form>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><i class="bi bi-key me-1"></i>修改密码</div>
+      <div class="card-body">
+        <form method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="password">
+          <div class="mb-3">
+            <label class="form-label">当前密码</label>
+            <input type="password" name="old_password" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">新密码 <span class="text-muted" style="font-size:0.8rem;">至少6位</span></label>
+            <input type="password" name="new_password" class="form-control" required minlength="6">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">确认新密码</label>
+            <input type="password" name="confirm_password" class="form-control" required>
+          </div>
+          <button type="submit" class="btn btn-primary text-white">
+            <i class="bi bi-lock me-1"></i>修改密码
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

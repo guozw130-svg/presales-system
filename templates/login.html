@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 — 售前资料管理系统</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body { background: #f7f6f2; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .login-card {
+      width: 100%; max-width: 400px;
+      background: #fff; border: 1px solid #dcd9d5; border-radius: 0.75rem;
+      padding: 2.5rem 2rem; box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+    }
+    .brand-logo { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.75rem; }
+    .brand-logo svg { color: #01696f; }
+    .brand-logo span { font-size: 1.05rem; font-weight: 700; color: #28251d; }
+    .form-label { font-size: 0.875rem; font-weight: 500; color: #28251d; }
+    .form-control:focus { border-color: #01696f; box-shadow: 0 0 0 3px rgba(1,105,111,0.15); }
+    .btn-login { background: #01696f; border: none; width: 100%; padding: 0.6rem; font-weight: 600; }
+    .btn-login:hover { background: #0c4e54; }
+    .footer-hint { font-size: 0.78rem; color: #7a7974; text-align: center; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+<div class="login-card">
+  <div class="brand-logo">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M9 12l2 2 4-4"/><rect x="3" y="3" width="18" height="18" rx="3"/>
+    </svg>
+    <span>售前资料管理系统</span>
+  </div>
+
+  <h5 class="mb-1" style="font-weight:700;color:#28251d;">欢迎回来</h5>
+  <p class="text-muted mb-4" style="font-size:0.875rem;">请登录以继续使用系统</p>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="alert alert-{{ 'danger' if cat == 'error' else cat }} py-2 mb-3" style="font-size:0.85rem;">
+        <i class="bi bi-exclamation-circle me-1"></i>{{ msg }}
+      </div>
+    {% endfor %}
+  {% endwith %}
+
+  <form method="POST" action="{{ url_for('auth.login') }}" novalidate>
+    {{ form.hidden_tag() }}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+    <div class="mb-3">
+      <label for="username" class="form-label">用户名</label>
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="bi bi-person text-muted"></i></span>
+        <input type="text" class="form-control" id="username" name="username"
+               value="{{ request.form.get('username', '') }}" placeholder="输入用户名" required autofocus>
+      </div>
+    </div>
+
+    <div class="mb-4">
+      <label for="password" class="form-label">密码</label>
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="bi bi-lock text-muted"></i></span>
+        <input type="password" class="form-control" id="password" name="password" placeholder="输入密码" required>
+        <button class="btn btn-outline-secondary" type="button" id="togglePwd" tabindex="-1">
+          <i class="bi bi-eye" id="eyeIcon"></i>
+        </button>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-login text-white">
+      <i class="bi bi-box-arrow-in-right me-1"></i> 登 录
+    </button>
+  </form>
+
+  <p class="footer-hint">默认管理员 <code>admin</code> / <code>admin123</code></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  document.getElementById('togglePwd').addEventListener('click', function() {
+    const pwd = document.getElementById('password');
+    const icon = document.getElementById('eyeIcon');
+    if (pwd.type === 'password') { pwd.type = 'text'; icon.className = 'bi bi-eye-slash'; }
+    else { pwd.type = 'password'; icon.className = 'bi bi-eye'; }
+  });
+</script>
+</body>
+</html>

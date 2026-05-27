@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}字典管理{% endblock %}
+{% block topbar_title %}系统设置{% endblock %}
+{% block content %}
+{% set active = 'dicts' %}
+<div class="row g-3">
+  <div class="col-lg-2 col-md-3">
+    <div class="card"><div class="card-body p-2">
+      {% set menu = [
+        ('settings.index',  'bi-person-circle', '个人设置', False),
+        ('settings.config', 'bi-sliders',       '系统参数', True),
+        ('settings.dicts',  'bi-tags',          '字典管理', True),
+        ('settings.users',  'bi-people',        '用户管理', True),
+        ('settings.logs',   'bi-journal-text',  '操作日志', True),
+      ] %}
+      <ul class="list-unstyled mb-0">
+        {% for ep, icon, label, adm in menu %}
+        {% if not adm or current_user.is_admin %}
+        <li class="mb-1">
+          <a href="{{ url_for(ep) }}"
+             class="d-flex align-items-center gap-2 px-3 py-2 rounded text-decoration-none"
+             style="{{ 'background:#cedcd8;color:#01696f;font-weight:600;' if active==ep.split('.')[1] else 'color:#7a7974;' }}">
+            <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+          </a>
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+    </div></div>
+  </div>
+  <div class="col-lg-10 col-md-9">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-tags me-1"></i>字典分类</span>
+        <button class="btn btn-sm btn-primary text-white"
+                data-bs-toggle="modal" data-bs-target="#modalCreateDict">
+          <i class="bi bi-plus-lg me-1"></i>新建字典
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0" style="font-size:0.875rem;">
+          <thead class="table-light">
+            <tr>
+              <th>编码</th><th>名称</th><th>说明</th>
+              <th style="width:60px;">项数</th>
+              <th style="width:90px;">类型</th>
+              <th style="width:130px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for cat in categories %}
+            <tr>
+              <td class="font-monospace text-muted" style="font-size:0.82rem;">{{ cat.code }}</td>
+              <td class="fw-bold">{{ cat.name }}</td>
+              <td class="text-muted">{{ cat.description or '—' }}</td>
+              <td>{{ cat.items.count() }}</td>
+              <td>
+                {% if cat.is_system %}
+                  <span class="badge" style="background:#cedcd8;color:#01696f;">系统内置</span>
+                {% else %}
+                  <span class="badge bg-light text-dark border">自定义</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="d-flex gap-1 justify-content-end">
+                  <a href="{{ url_for('settings.dict_items', cid=cat.id) }}"
+                     class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-list-ul me-1"></i>管理项
+                  </a>
+                  {% if not cat.is_system %}
+                  <form method="POST" action="{{ url_for('settings.delete_dict', cid=cat.id) }}"
+                        onsubmit="return confirm('确认删除字典及其全部项？')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">
+                <i class="bi bi-inbox d-block fs-3 mb-2"></i>暂无字典，请点右上角新建
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalCreateDict" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <form method="POST" action="{{ url_for('settings.create_dict') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h5 class="modal-title">新建字典分类</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">编码 * <span class="text-muted" style="font-size:0.8rem;">英文 snake_case，唯一</span></label>
+          <input type="text" name="code" class="form-control" required placeholder="如 project_status">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">名称 *</label>
+          <input type="text" name="name" class="form-control" required placeholder="字典名称">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">说明</label>
+          <input type="text" name="description" class="form-control" placeholder="用途说明（可选）">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary text-white">创建</button>
+      </div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

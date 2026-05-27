@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}{{ report.week_label }} 详情{% endblock %}
+{% block topbar_title %}{{ report.week_label }} 周报详情{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center py-2">
+        <span>
+          <i class="bi bi-person-circle me-1 text-muted"></i>
+          <strong>{{ report.user.display_name or report.user.username }}</strong>
+          <span class="text-muted ms-2" style="font-size:0.82rem;">
+            {{ report.week_start_date.strftime('%Y-%m-%d') }} ~
+            {{ report.week_end_date.strftime('%Y-%m-%d') }}
+          </span>
+        </span>
+        {% if report.status == 'submitted' %}
+          <span class="badge" style="background:#d4dfcc;color:#437a22;">已提交</span>
+        {% else %}
+          <span class="badge bg-light text-dark border">草稿</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-list-check me-1"></i>工作项完成情况</div>
+      {% if report.tasks %}
+      <div class="table-responsive">
+        <table class="table mb-0" style="font-size:0.875rem;">
+          <thead class="table-light">
+            <tr><th>#</th><th>工作任务</th><th style="width:180px;">完成度</th><th>备注</th></tr>
+          </thead>
+          <tbody>
+            {% for t in report.tasks %}
+            <tr>
+              <td class="text-muted">{{ loop.index }}</td>
+              <td>{{ t.task }}</td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" style="height:7px;">
+                    <div class="progress-bar" style="width:{{ t.completion }}%;
+                      background:{% if t.completion>=80 %}#437a22{% elif t.completion>=50 %}#d19900{% else %}#a12c7b{% endif %};">
+                    </div>
+                  </div>
+                  <span style="min-width:36px;font-weight:600;">{{ t.completion }}%</span>
+                </div>
+              </td>
+              <td class="text-muted">{{ t.notes or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot class="table-light">
+            <tr>
+              <td colspan="2" class="text-end text-muted fw-bold">平均完成度</td>
+              <td colspan="2"><strong>{{ report.avg_completion }}%</strong></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-3">暂无工作项</div>
+      {% endif %}
+    </div>
+
+    {% if report.summary %}
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-chat-left-text me-1"></i>本周工作总结</div>
+      <div class="card-body" style="white-space:pre-wrap;font-size:0.875rem;">{{ report.summary }}</div>
+    </div>
+    {% endif %}
+
+    {% if report.next_plan %}
+    <div class="card">
+      <div class="card-header"><i class="bi bi-calendar-week me-1"></i>下周工作计划</div>
+      <div class="card-body" style="white-space:pre-wrap;font-size:0.875rem;">{{ report.next_plan }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">操作</div>
+      <div class="card-body d-grid gap-2">
+        {% if report.user_id == current_user.id %}
+          {% if report.status == 'draft' %}
+          <a href="{{ url_for('weekly_reports.edit', report_id=report.id) }}"
+             class="btn btn-primary text-white">
+            <i class="bi bi-pencil me-1"></i>继续编辑
+          </a>
+          {% else %}
+          <form method="POST" action="{{ url_for('weekly_reports.recall', report_id=report.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-warning w-100">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>撤回为草稿
+            </button>
+          </form>
+          {% endif %}
+          <form method="POST" action="{{ url_for('weekly_reports.delete', report_id=report.id) }}"
+                onsubmit="return confirm('确认删除？')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger w-100">
+              <i class="bi bi-trash me-1"></i>删除
+            </button>
+          </form>
+        {% elif current_user.is_admin %}
+          <form method="POST" action="{{ url_for('weekly_reports.delete', report_id=report.id) }}"
+                onsubmit="return confirm('确认删除此员工周报？')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger w-100">
+              <i class="bi bi-trash me-1"></i>删除（管理员）
+            </button>
+          </form>
+        {% endif %}
+        <a href="{{ url_for('weekly_reports.index') }}" class="btn btn-outline-secondary">
+          <i class="bi bi-arrow-left me-1"></i>返回列表
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

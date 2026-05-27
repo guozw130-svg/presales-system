@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}用户管理{% endblock %}
+{% block topbar_title %}系统设置{% endblock %}
+{% block content %}
+{% set active = 'users' %}
+<div class="row g-3">
+  <div class="col-lg-2 col-md-3">
+    <div class="card"><div class="card-body p-2">
+      {% set menu = [
+        ('settings.index',  'bi-person-circle', '个人设置', False),
+        ('settings.config', 'bi-sliders',       '系统参数', True),
+        ('settings.dicts',  'bi-tags',          '字典管理', True),
+        ('settings.users',  'bi-people',        '用户管理', True),
+        ('settings.logs',   'bi-journal-text',  '操作日志', True),
+      ] %}
+      <ul class="list-unstyled mb-0">
+        {% for ep, icon, label, adm in menu %}
+        {% if not adm or current_user.is_admin %}
+        <li class="mb-1">
+          <a href="{{ url_for(ep) }}"
+             class="d-flex align-items-center gap-2 px-3 py-2 rounded text-decoration-none"
+             style="{{ 'background:#cedcd8;color:#01696f;font-weight:600;' if active==ep.split('.')[1] else 'color:#7a7974;' }}">
+            <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+          </a>
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+    </div></div>
+  </div>
+  <div class="col-lg-10 col-md-9">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-people me-1"></i>用户列表</span>
+        <button class="btn btn-sm btn-primary text-white"
+                data-bs-toggle="modal" data-bs-target="#modalCreateUser">
+          <i class="bi bi-person-plus me-1"></i>添加用户
+        </button>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:0.875rem;">
+          <thead class="table-light">
+            <tr>
+              <th style="width:50px;">ID</th><th>用户名</th><th>显示名称</th>
+              <th style="width:90px;">角色</th><th style="width:80px;">状态</th>
+              <th style="width:180px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td class="text-muted">{{ u.id }}</td>
+              <td class="fw-bold">{{ u.username }}</td>
+              <td>{{ u.display_name or '—' }}</td>
+              <td>
+                {% if u.is_admin %}
+                  <span class="badge" style="background:#cedcd8;color:#01696f;">管理员</span>
+                {% else %}
+                  <span class="badge bg-light text-dark border">普通用户</span>
+                {% endif %}
+              </td>
+              <td>
+                {% set act = u.is_active if u.is_active is defined else True %}
+                {% if act %}
+                  <span class="badge" style="background:#d4dfcc;color:#437a22;">正常</span>
+                {% else %}
+                  <span class="badge" style="background:#e0ced7;color:#a12c7b;">已禁用</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="d-flex gap-1 justify-content-end">
+                  <button class="btn btn-sm btn-outline-secondary" title="编辑"
+                          onclick="openEdit({{ u.id }},{{ u.username|tojson }},{{ (u.display_name or '')|tojson }},{{ u.is_admin|tojson }})">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  {% if u.id != current_user.id %}
+                  <form method="POST" action="{{ url_for('settings.toggle_user', uid=u.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% set act2 = u.is_active if u.is_active is defined else True %}
+                    <button type="submit" class="btn btn-sm btn-outline-warning"
+                            onclick="return confirm('确认操作？')"
+                            title="{{ '禁用' if act2 else '启用' }}">
+                      <i class="bi bi-{{ 'slash-circle' if act2 else 'check-circle' }}"></i>
+                    </button>
+                  </form>
+                  <form method="POST" action="{{ url_for('settings.delete_user', uid=u.id) }}"
+                        onsubmit="return confirm('确认永久删除该用户？不可撤销。')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                  {% else %}
+                  <span class="text-muted px-2" style="font-size:0.75rem;">当前账号</span>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalCreateUser" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <form method="POST" action="{{ url_for('settings.create_user') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h5 class="modal-title">添加用户</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">用户名 *</label>
+          <input type="text" name="username" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">显示名称</label>
+          <input type="text" name="display_name" class="form-control" placeholder="姓名/昵称">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">初始密码 * <span class="text-muted" style="font-size:0.8rem;">至少6位</span></label>
+          <input type="password" name="password" class="form-control" required minlength="6">
+        </div>
+        <div class="form-check">
+          <input type="checkbox" name="is_admin" value="1" class="form-check-input" id="chkAdminCreate">
+          <label class="form-check-label" for="chkAdminCreate">设为管理员</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary text-white">创建用户</button>
+      </div>
+    </form>
+  </div></div>
+</div>
+
+<div class="modal fade" id="modalEditUser" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <form id="editUserForm" method="POST" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h5 class="modal-title">编辑用户</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">用户名</label>
+          <input id="editUsername" class="form-control" disabled>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">显示名称</label>
+          <input type="text" name="display_name" id="editDisplayName" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">新密码 <span class="text-muted" style="font-size:0.8rem;">留空不修改</span></label>
+          <input type="password" name="password" class="form-control" placeholder="留空不修改" minlength="6">
+        </div>
+        <div class="form-check">
+          <input type="checkbox" name="is_admin" value="1" class="form-check-input" id="editChkAdmin">
+          <label class="form-check-label" for="editChkAdmin">设为管理员</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary text-white">保存修改</button>
+      </div>
+    </form>
+  </div></div>
+</div>
+
+<script>
+function openEdit(uid, username, displayName, isAdmin) {
+  var f = document.getElementById('editUserForm');
+  f.action = '/settings/users/' + uid + '/edit';
+  document.getElementById('editUsername').value = username;
+  document.getElementById('editDisplayName').value = displayName;
+  document.getElementById('editChkAdmin').checked = isAdmin;
+  f.querySelector('[name="password"]').value = '';
+  new bootstrap.Modal(document.getElementById('modalEditUser')).show();
+}
+</script>
+{% endblock %}

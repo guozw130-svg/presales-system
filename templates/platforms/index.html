@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}招标平台{% endblock %}
+{% block topbar_title %}招标平台{% endblock %}
+{% block topbar_actions %}
+  <button class="btn btn-sm btn-primary text-white"
+          data-bs-toggle="modal" data-bs-target="#modalPlatform"
+          onclick="resetForm()">
+    <i class="bi bi-plus-lg me-1"></i>添加平台
+  </button>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  {% for p in platforms %}
+  <div class="col-sm-6 col-xl-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-start justify-content-between mb-2">
+          <div>
+            <h6 class="mb-0 fw-700">{{ p.name }}</h6>
+            {% if p.url %}
+            <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer"
+               class="text-muted text-decoration-none" style="font-size:0.78rem;">
+              <i class="bi bi-box-arrow-up-right me-1"></i>{{ p.url[:40] }}{% if p.url|length > 40 %}…{% endif %}
+            </a>
+            {% endif %}
+          </div>
+          {% if p.ca_expiring_soon %}
+          <span class="badge badge-status-warning" style="font-size:0.72rem;">CA 即将到期</span>
+          {% endif %}
+        </div>
+        <dl class="row mb-0 g-0" style="font-size:0.82rem;">
+          <dt class="col-5 text-muted">登录账号</dt>
+          <dd class="col-7">{{ p.username or '—' }}</dd>
+          <dt class="col-5 text-muted">CA 到期日</dt>
+          <dd class="col-7">
+            <span class="{{ 'text-danger fw-500' if p.ca_expiring_soon else '' }}">
+              {{ p.ca_expire_date.strftime('%Y-%m-%d') if p.ca_expire_date else '—' }}
+            </span>
+          </dd>
+          {% if p.notes %}
+          <dt class="col-5 text-muted">备注</dt>
+          <dd class="col-7 text-muted">{{ p.notes[:50] }}{% if p.notes|length > 50 %}…{% endif %}</dd>
+          {% endif %}
+        </dl>
+      </div>
+      <div class="card-footer d-flex gap-1 justify-content-end py-2">
+        <button class="btn btn-xs btn-outline-secondary"
+                onclick="openEdit({{ p.id }},
+                  {{ p.name|tojson }},
+                  {{ (p.url or '')|tojson }},
+                  {{ (p.username or '')|tojson }},
+                  {{ (p.ca_expire_date.strftime('%Y-%m-%d') if p.ca_expire_date else '')|tojson }},
+                  {{ (p.notes or '')|tojson }})">
+          <i class="bi bi-pencil"></i>
+        </button>
+        <form method="POST" action="{{ url_for('platforms.delete', platform_id=p.id) }}"
+              onsubmit="return confirm('确认删除平台「{{ p.name }}」？')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-xs btn-outline-danger">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="card">
+      <div class="card-body text-center py-5 text-muted">
+        <i class="bi bi-globe2 fs-2 d-block mb-2"></i>
+        暂无招标平台，点击右上角「添加平台」
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{# ── 新增/编辑 模态框 ── #}
+<div class="modal fade" id="modalPlatform" tabindex="-1" aria-labelledby="modalPlatformLabel">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="platformForm" method="POST" action="{{ url_for('platforms.create') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalPlatformLabel">添加招标平台</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">平台名称 <span class="text-danger">*</span></label>
+            <input type="text" id="pName" name="name" class="form-control" required
+                   placeholder="如：中国政府采购网">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">平台网址</label>
+            <input type="url" id="pUrl" name="url" class="form-control" placeholder="https://...">
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">登录账号</label>
+              <input type="text" id="pUsername" name="username" class="form-control">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">登录密码</label>
+              <input type="password" name="password" class="form-control"
+                     placeholder="新增时必填，编辑时留空不修改">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">CA 证书到期日</label>
+            <input type="date" id="pCaDate" name="ca_expire_date" class="form-control">
+          </div>
+          <div class="mb-1">
+            <label class="form-label">备注</label>
+            <textarea id="pNotes" name="notes" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-primary text-white">
+            <i class="bi bi-check-lg me-1"></i>保存
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+var _createUrl = "{{ url_for('platforms.create') }}";
+
+function resetForm() {
+  var form = document.getElementById('platformForm');
+  form.action = _createUrl;
+  form.reset();
+  document.getElementById('modalPlatformLabel').textContent = '添加招标平台';
+}
+
+function openEdit(id, name, url, username, caDate, notes) {
+  var form = document.getElementById('platformForm');
+  form.action = '/platforms/' + id + '/edit';
+  document.getElementById('modalPlatformLabel').textContent = '编辑招标平台';
+  document.getElementById('pName').value     = name;
+  document.getElementById('pUrl').value      = url;
+  document.getElementById('pUsername').value = username;
+  document.getElementById('pCaDate').value   = caDate;
+  document.getElementById('pNotes').value    = notes;
+  new bootstrap.Modal(document.getElementById('modalPlatform')).show();
+}
+
+document.getElementById('modalPlatform')
+  .addEventListener('hidden.bs.modal', resetForm);
+</script>
+{% endblock %}

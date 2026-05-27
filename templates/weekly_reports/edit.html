@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}{% if report.id %}编辑{% else %}填写{% endif %}周报 - {{ report.week_label }}{% endblock %}
+{% block topbar_title %}{{ report.week_label }} 周报{% endblock %}
+
+{% block head %}
+<style>
+.completion-badge {
+  display:inline-block;min-width:40px;text-align:center;
+  padding:2px 7px;border-radius:99px;font-size:0.78rem;font-weight:600;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-xl-9">
+<form method="POST" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" id="formAction" value="save">
+
+  {% if not report.id %}
+  <div class="card mb-3">
+    <div class="card-header"><i class="bi bi-calendar3 me-1"></i>选择周次</div>
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-sm-4">
+          <label class="form-label">年份</label>
+          <select name="year" class="form-select">
+            {% for y in range(cur_year, cur_year-2, -1) %}
+            <option value="{{ y }}" {{ 'selected' if y == report.year }}>{{ y }} 年</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-4">
+          <label class="form-label">周次</label>
+          <select name="week_num" class="form-select">
+            {% for w in range(1,54) %}
+            <option value="{{ w }}" {{ 'selected' if w == report.week_num }}>第 {{ w }} 周</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-4 text-muted" style="font-size:0.82rem;">
+          本周：{{ cur_year }} 年第 {{ cur_week }} 周
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <input type="hidden" name="year"     value="{{ report.year }}">
+  <input type="hidden" name="week_num" value="{{ report.week_num }}">
+  {% endif %}
+
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-list-check me-1"></i>本周工作项</span>
+      <button type="button" class="btn btn-sm btn-outline-primary" onclick="addRow()">
+        <i class="bi bi-plus-lg me-1"></i>添加工作项
+      </button>
+    </div>
+    <div class="card-body p-0">
+      <table class="table mb-0" style="font-size:0.875rem;">
+        <thead class="table-light">
+          <tr>
+            <th style="width:38%;">工作任务</th>
+            <th style="width:165px;">完成度</th>
+            <th>备注</th>
+            <th style="width:40px;"></th>
+          </tr>
+        </thead>
+        <tbody id="taskBody">
+          {% set task_list = report.tasks if report.tasks else [{},{},{}] %}
+          {% for t in task_list %}
+          <tr>
+            <td><input type="text" name="task_name[]" class="form-control form-control-sm"
+                       placeholder="工作任务" value="{{ t.get('task','') }}"></td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <input type="range" name="completion[]" class="form-range flex-grow-1"
+                       min="0" max="100" step="5" value="{{ t.get('completion',0) }}"
+                       oninput="updateBadge(this)">
+                {% set cv = t.get('completion',0) %}
+                <span class="completion-badge"
+                  style="background:{% if cv>=80 %}#d4dfcc{% elif cv>=50 %}#e9e0c6{% else %}#e0ced7{% endif %};
+                         color:{% if cv>=80 %}#437a22{% elif cv>=50 %}#d19900{% else %}#a12c7b{% endif %};">
+                  {{ cv }}%
+                </span>
+              </div>
+            </td>
+            <td><input type="text" name="task_notes[]" class="form-control form-control-sm"
+                       placeholder="备注" value="{{ t.get('notes','') }}"></td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger"
+                        onclick="removeRow(this)"><i class="bi bi-x"></i></button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="mb-3">
+        <label class="form-label fw-bold">
+          <i class="bi bi-chat-left-text me-1"></i>本周工作总结
+        </label>
+        <textarea name="summary" class="form-control" rows="4"
+          placeholder="本周整体完成情况、遇到的问题及解决方案…">{{ report.summary or '' }}</textarea>
+      </div>
+      <div>
+        <label class="form-label fw-bold">
+          <i class="bi bi-calendar-week me-1"></i>下周工作计划
+        </label>
+        <textarea name="next_plan" class="form-control" rows="4"
+          placeholder="下周主要工作计划及重点事项…">{{ report.next_plan or '' }}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 justify-content-end">
+    <a href="{{ url_for('weekly_reports.index') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>返回
+    </a>
+    <button type="submit" class="btn btn-outline-primary"
+            onclick="document.getElementById('formAction').value='save'">
+      <i class="bi bi-floppy me-1"></i>保存草稿
+    </button>
+    <button type="submit" class="btn btn-primary text-white"
+            onclick="document.getElementById('formAction').value='submit'">
+      <i class="bi bi-send me-1"></i>提交周报
+    </button>
+  </div>
+</form>
+</div>
+</div>
+
+<script>
+function updateBadge(slider) {
+  var v = parseInt(slider.value);
+  var badge = slider.parentElement.querySelector('.completion-badge');
+  badge.textContent = v + '%';
+  if (v >= 80)      { badge.style.background='#d4dfcc'; badge.style.color='#437a22'; }
+  else if (v >= 50) { badge.style.background='#e9e0c6'; badge.style.color='#d19900'; }
+  else              { badge.style.background='#e0ced7'; badge.style.color='#a12c7b'; }
+}
+function addRow() {
+  var tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" name="task_name[]" class="form-control form-control-sm" placeholder="工作任务"></td>
+    <td><div class="d-flex align-items-center gap-2">
+      <input type="range" name="completion[]" class="form-range flex-grow-1" min="0" max="100" step="5" value="0" oninput="updateBadge(this)">
+      <span class="completion-badge" style="background:#e0ced7;color:#a12c7b;">0%</span>
+    </div></td>
+    <td><input type="text" name="task_notes[]" class="form-control form-control-sm" placeholder="备注"></td>
+    <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)"><i class="bi bi-x"></i></button></td>`;
+  document.getElementById('taskBody').appendChild(tr);
+}
+function removeRow(btn) {
+  if (document.getElementById('taskBody').querySelectorAll('tr').length <= 1) return;
+  btn.closest('tr').remove();
+}
+</script>
+{% endblock %}

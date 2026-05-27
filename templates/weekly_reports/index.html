@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}我的周报{% endblock %}
+{% block topbar_title %}我的周报{% endblock %}
+{% block topbar_actions %}
+<div class="d-flex gap-2 align-items-center">
+  <form class="d-flex gap-1" method="GET">
+    <select name="year" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for y in range(cur_year, cur_year-3, -1) %}
+      <option value="{{ y }}" {{ 'selected' if y == year }}>{{ y }} 年</option>
+      {% endfor %}
+    </select>
+  </form>
+  <a href="{{ url_for('weekly_reports.edit', year=cur_year, week=cur_week) }}"
+     class="btn btn-sm btn-primary text-white">
+    <i class="bi bi-plus-lg me-1"></i>填写本周周报
+  </a>
+  {% if current_user.is_admin %}
+  <a href="{{ url_for('weekly_reports.summary') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-bar-chart-line me-1"></i>部门汇总
+  </a>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block content %}
+{% if reports %}
+<div class="table-responsive">
+  <table class="table table-hover align-middle" style="font-size:0.875rem;">
+    <thead class="table-light">
+      <tr>
+        <th>周次</th>
+        <th>日期范围</th>
+        <th style="width:80px;">工作项</th>
+        <th style="width:150px;">平均完成</th>
+        <th style="width:80px;">状态</th>
+        <th style="width:100px;">更新时间</th>
+        <th style="width:110px;"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in reports %}
+      <tr>
+        <td class="fw-bold">第 {{ r.week_num }} 周</td>
+        <td class="text-muted">
+          {{ r.week_start_date.strftime('%m/%d') }} – {{ r.week_end_date.strftime('%m/%d') }}
+        </td>
+        <td>{{ r.tasks|length }} 项</td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress flex-grow-1" style="height:6px;">
+              <div class="progress-bar" style="width:{{ r.avg_completion }}%;
+                background:{% if r.avg_completion>=80 %}#437a22{% elif r.avg_completion>=50 %}#d19900{% else %}#a12c7b{% endif %};">
+              </div>
+            </div>
+            <span style="min-width:34px;text-align:right;">{{ r.avg_completion }}%</span>
+          </div>
+        </td>
+        <td>
+          {% if r.status == 'submitted' %}
+            <span class="badge" style="background:#d4dfcc;color:#437a22;">已提交</span>
+          {% else %}
+            <span class="badge bg-light text-dark border">草稿</span>
+          {% endif %}
+        </td>
+        <td class="text-muted" style="font-size:0.8rem;">
+          {{ r.updated_at.strftime('%m-%d %H:%M') if r.updated_at else '—' }}
+        </td>
+        <td>
+          <div class="d-flex gap-1 justify-content-end">
+            <a href="{{ url_for('weekly_reports.detail', report_id=r.id) }}"
+               class="btn btn-sm btn-outline-secondary" title="查看">
+              <i class="bi bi-eye"></i>
+            </a>
+            {% if r.status == 'draft' %}
+            <a href="{{ url_for('weekly_reports.edit', report_id=r.id) }}"
+               class="btn btn-sm btn-outline-primary" title="编辑">
+              <i class="bi bi-pencil"></i>
+            </a>
+            {% else %}
+            <form method="POST"
+                  action="{{ url_for('weekly_reports.recall', report_id=r.id) }}"
+                  class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-warning" title="撤回">
+                <i class="bi bi-arrow-counterclockwise"></i>
+              </button>
+            </form>
+            {% endif %}
+            <form method="POST"
+                  action="{{ url_for('weekly_reports.delete', report_id=r.id) }}"
+                  class="d-inline"
+                  onsubmit="return confirm('确认删除第 {{ r.week_num }} 周周报？')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger" title="删除">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card">
+  <div class="card-body text-center py-5 text-muted">
+    <i class="bi bi-journal-text fs-2 d-block mb-2"></i>
+    {{ year }} 年暂无周报记录，点击右上角「填写本周周报」
+  </div>
+</div>
+{% endif %}
+{% endblock %}
