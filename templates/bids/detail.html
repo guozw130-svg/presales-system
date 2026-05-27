@@ -16,9 +16,9 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 {% endblock %}
 
-{% block topbartitle %}投标详情{% endblock %}
+{% block topbar_title %}投标详情{% endblock %}
 
-{% block topbaractions %}
+{% block topbar_actions %}
 <div class="d-flex gap-2">
   <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEdit">
     <i class="bi bi-pencil me-1"></i>编辑
@@ -129,43 +129,43 @@ document.addEventListener("DOMContentLoaded", function() {
               <td class="fw-semibold">{{ req.req_name }}</td>
               <td>{{ req.category or '-' }}</td>
               <td>
-                {% if req.requiredlevel == 'required' %}
+                {% if req.required_level == 'required' %}
                   <span class="badge bg-danger">必需</span>
-                {% elif req.requiredlevel == 'conditional' %}
+                {% elif req.required_level == 'conditional' %}
                   <span class="badge bg-warning text-dark">条件</span>
                 {% else %}
                   <span class="badge bg-secondary">一般</span>
                 {% endif %}
               </td>
               <td>
-                {% if req.timescope %}
-                <div>时间：{{ req.timescope }}</div>
+                {% if req.time_scope %}
+                <div>时间：{{ req.time_scope }}</div>
                 {% endif %}
-                {% if req.formatrule %}
-                <div>格式：{{ req.formatrule }}</div>
+                {% if req.format_rule %}
+                <div>格式：{{ req.format_rule }}</div>
                 {% endif %}
-                {% if not req.timescope and not req.formatrule %}
+                {% if not req.time_scope and not req.format_rule %}
                 <span class="text-muted">-</span>
                 {% endif %}
               </td>
               <td>
-                <div style="max-width:320px;white-space:normal;">{{ req.sourcequote or '-' }}</div>
+                <div style="max-width:320px;white-space:normal;">{{ req.source_quote or '-' }}</div>
 
                 {% set matches = req.matches.all() %}
                 {% if matches %}
                 <div class="mt-2">
                   {% for m in matches %}
-                    {% if m.matchtype == 'document' and m.document %}
+                    {% if m.match_type == 'document' and m.document %}
                     <div class="small text-success">
                       <i class="bi bi-file-earmark-text me-1"></i>文档：{{ m.document.name }}
                       {% if m.note %}
                       <span class="text-danger ms-1">({{ m.note }})</span>
                       {% endif %}
                     </div>
-                    {% elif m.matchtype == 'contract_record' and m.contractrecord %}
+                    {% elif m.match_type == 'contract_record' and m.contract_record %}
                     <div class="small text-primary">
                       <i class="bi bi-file-earmark-richtext me-1"></i>
-                      合同：{{ m.contractrecord.contractname or m.contractrecord.projectname }}
+                      合同：{{ m.contract_record.contract_name or m.contract_record.project_name }}
                     </div>
                     {% endif %}
                   {% endfor %}
@@ -239,7 +239,7 @@ document.addEventListener("DOMContentLoaded", function() {
           <div class="flex-fill min-w-0">
             <div class="fw-medium text-truncate" style="font-size:.875rem;">{{ f.filename }}</div>
             <div class="text-muted" style="font-size:.75rem;">
-              {{ f.createdat.strftime('%Y-%m-%d %H:%M') if f.createdat else '' }}
+              {{ f.created_at.strftime('%Y-%m-%d %H:%M') if f.created_at else '' }}
             </div>
           </div>
           <div class="d-flex gap-1 flex-shrink-0">

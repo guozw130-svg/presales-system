@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 from extensions import db
@@ -126,6 +126,10 @@ class BidFile(db.Model):
     stored_name = db.Column(db.String(300))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    @property
+    def createdat(self):
+        return self.created_at
+
 
 class BidPlatform(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -235,6 +239,37 @@ class WeeklyReport(db.Model):
     def tasks(self, val):
         self.tasks_json = _json.dumps(val, ensure_ascii=False)
 
+    @property
+    def week_label(self):
+        return f'{self.year}年第{self.week_num}周'
+
+    @property
+    def week_start_date(self):
+        try:
+            return date.fromisocalendar(int(self.year), int(self.week_num), 1)
+        except Exception:
+            return date.today()
+
+    @property
+    def week_end_date(self):
+        try:
+            return date.fromisocalendar(int(self.year), int(self.week_num), 7)
+        except Exception:
+            return date.today()
+
+    @property
+    def avg_completion(self):
+        tasks = self.tasks or []
+        if not tasks:
+            return 0
+        vals = []
+        for item in tasks:
+            try:
+                vals.append(max(0, min(100, int(item.get('completion', 0)))))
+            except Exception:
+                vals.append(0)
+        return round(sum(vals) / len(vals)) if vals else 0
+
 
 class ContractRecord(db.Model):
     __tablename__ = 'contract_records'
@@ -330,6 +365,22 @@ class BidRequirementItem(db.Model):
     bid = db.relationship('BidProject', backref=db.backref('requirement_items', lazy='dynamic', cascade='all, delete-orphan'))
     analysis_task = db.relationship('BidAnalysisTask', backref=db.backref('requirements', lazy='dynamic', cascade='all, delete-orphan'))
 
+    @property
+    def requiredlevel(self):
+        return self.required_level
+
+    @property
+    def timescope(self):
+        return self.time_scope
+
+    @property
+    def formatrule(self):
+        return self.format_rule
+
+    @property
+    def sourcequote(self):
+        return self.source_quote
+
 
 class BidRequirementMatch(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -345,6 +396,14 @@ class BidRequirementMatch(db.Model):
     requirement = db.relationship('BidRequirementItem', backref=db.backref('matches', lazy='dynamic', cascade='all, delete-orphan'))
     document = db.relationship('Document', backref=db.backref('bid_requirement_matches', lazy='dynamic'))
     contract_record = db.relationship('ContractRecord', backref=db.backref('bid_requirement_matches', lazy='dynamic'))
+
+    @property
+    def matchtype(self):
+        return self.match_type
+
+    @property
+    def contractrecord(self):
+        return self.contract_record
 
 
 class BidTask(db.Model):

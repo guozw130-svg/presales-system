@@ -43,12 +43,23 @@ def _category_from_value(doctype_value: str):
     """表单 doctype value → Category（兼容 value 和 label 两种传参方式）"""
     if not doctype_value:
         return None
-    # 优先按 DictItem.value 查找
     item = DictItem.query.filter_by(value=doctype_value).first()
     if item:
         return _find_or_create_category(item.label)
-    # 如果传来的是 label（如 index 模板的情况），直接用
     return _find_or_create_category(doctype_value)
+
+
+def _resolve_doctype(doctype_value: str):
+    """返回 (category, dict_item)，兼容 value 或 label，并兼容历史数据。"""
+    if not doctype_value:
+        return None, None
+    item = DictItem.query.filter_by(value=doctype_value).first()
+    if item:
+        return _find_or_create_category(item.label), item
+    item = DictItem.query.filter_by(label=doctype_value).first()
+    if item:
+        return _find_or_create_category(item.label), item
+    return _find_or_create_category(doctype_value), None
 
 def _safe_filename(original: str) -> str:
     """生成磁盘安全文件名，中文文件名不丢扩展名"""
@@ -84,7 +95,12 @@ def index():
     if doctype_val:
         item = DictItem.query.filter_by(value=doctype_val).first()
         if item:
-            query = query.filter_by(dict_item_id=item.id)
+            query = query.outerjoin(Category, Document.category_id == Category.id).filter(
+                (Document.dict_item_id == item.id) |
+                ((Document.dict_item_id.is_(None)) & (Category.name == item.label))
+            )
+        else:
+            query = query.join(Category, Document.category_id == Category.id).filter(Category.name == doctype_val)
     pagination  = query.options(joinedload(Document.uploader), joinedload(Document.dict_item)).order_by(Document.created_at.desc()).paginate(
         page=page, per_page=20)
     doctypes, _ = get_doctypes()
@@ -111,10 +127,10 @@ def upload():
             flash('请至少选择一个文件', 'danger')
             return redirect(request.url)
 
-        folder   = _upload_folder()
+        folder = _upload_folder()
         folder.mkdir(parents=True, exist_ok=True)
-        category = _category_from_value(doctype_val)
-        saved    = 0
+        category, dict_item = _resolve_doctype(doctype_val)
+        saved = 0
 
         for f in real_files:
             safe_name = _safe_filename(f.filename)
@@ -138,11 +154,12 @@ def upload():
             f.save(str(save_path))  # 先存文件
 
             doc = Document(
-                name        = doc_name,
-                filename    = safe_name,
-                category_id = category.id if category else None,
-                description = description or None,
-                uploader_id = current_user.id,
+                name=doc_name,
+                filename=safe_name,
+                category_id=category.id if category else None,
+                dict_item_id=dict_item.id if dict_item else None,
+                description=description or None,
+                uploader_id=current_user.id,
             )
             db.session.add(doc)
             db.session.add(AuditLog(
@@ -234,8 +251,9 @@ def edit(doc_id):
     doc             = db.get_or_404(Document, doc_id)
     doc.name        = request.form.get('name', doc.name).strip()
     doc.description = request.form.get('description', '').strip() or None
-    category        = _category_from_value(request.form.get('doctype', '').strip())
+    category, dict_item = _resolve_doctype(request.form.get('doctype', '').strip())
     doc.category_id = category.id if category else None
+    doc.dict_item_id = dict_item.id if dict_item else None
     expire          = request.form.get('expire_date', '').strip()
     if expire:
         from datetime import date

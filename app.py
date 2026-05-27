@@ -99,32 +99,7 @@ if __name__ == '__main__':
     app = create_app()
 
     with app.app_context():
-        db.create_all()
-
-        # --- 自动迁移：将旧的 Category 映射到 DictItem ---
-        try:
-            result = db.session.execute(db.text("PRAGMA table_info(document)")).fetchall()
-            cols = [row[1] for row in result]
-            if 'dict_item_id' not in cols:
-                db.session.execute(db.text("ALTER TABLE document ADD COLUMN dict_item_id INTEGER REFERENCES dict_items(id)"))
-                db.session.commit()
-
-                db.session.execute(db.text('''
-                    UPDATE document 
-                    SET dict_item_id = (
-                        SELECT di.id 
-                        FROM dict_items di 
-                        JOIN dict_categories dc ON di.category_id = dc.id 
-                        JOIN category c ON c.id = document.category_id 
-                        WHERE dc.code = 'doctype' AND di.label = c.name
-                    )
-                    WHERE category_id IS NOT NULL
-                '''))
-                db.session.commit()
-        except Exception as e:
-            print("Document category migration failed:", e)
-            db.session.rollback()
-
+        # 初始管理员账户（已在 create_app 中完成建表和迁移，此处仅补充默认用户）
         if not User.query.filter_by(username='admin').first():
             u = User(username='admin', display_name='管理员', is_admin=True)
             u.set_password('admin123')

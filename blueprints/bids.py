@@ -232,7 +232,7 @@ def match_requirement(requirement):
         'sme_statement': ['中小企业声明函']
     }
 
-    keywords = keyword_map.get(requirement.reqtype, [requirement.reqname])
+    keywords = keyword_map.get(requirement.req_type, [requirement.req_name])
 
     try:
         docs = Document.query.filter_by(is_deleted=False).order_by(Document.created_at.desc()).limit(200).all()
@@ -260,7 +260,7 @@ def match_requirement(requirement):
                 'note': note
             })
 
-    if requirement.reqtype == 'performance':
+    if requirement.req_type == 'performance':
         try:
             records = ContractRecord.query.order_by(ContractRecord.imported_at.desc()).limit(200).all()
         except Exception:
@@ -268,8 +268,8 @@ def match_requirement(requirement):
 
         for rec in records:
             hay = ' '.join(filter(None, [
-                _safe_text(getattr(rec, 'projectname', '')),
-                _safe_text(getattr(rec, 'contractname', '')),
+                _safe_text(getattr(rec, 'project_name', '')),
+                _safe_text(getattr(rec, 'contract_name', '')),
                 _safe_text(getattr(rec, 'client', '')),
                 _safe_text(getattr(rec, 'summary', '')),
                 _safe_text(getattr(rec, 'notes', '')),
@@ -384,7 +384,7 @@ def calendar_data():
 def create():
     if request.method == 'POST':
         bid = BidProject(
-            project_name=request.form.get('projectname', '').strip(),
+            project_name=request.form.get('project_name', request.form.get('projectname', '')).strip(),
             purchaser=request.form.get('purchaser', '').strip() or None,
             budget=request.form.get('budget', type=float),
             status=request.form.get('status', 0, type=int),
@@ -392,14 +392,14 @@ def create():
             owner_id=current_user.id
         )
 
-        dl = request.form.get('biddeadline', '').strip()
+        dl = request.form.get('bid_deadline', request.form.get('biddeadline', '')).strip()
         if dl:
             try:
                 bid.bid_deadline = datetime.fromisoformat(dl)
             except ValueError:
                 pass
 
-        od = request.form.get('opendate', '').strip()
+        od = request.form.get('open_date', request.form.get('opendate', '')).strip()
         if od:
             try:
                 bid.open_date = date.fromisoformat(od)
@@ -429,7 +429,7 @@ def create():
         flash(f'已创建投标项目：{bid.project_name}', 'success')
         return redirect(url_for('bids.detail', bidid=bid.id))
 
-    return render_template('bids/create.html', statusmap=STATUSMAP)
+    return render_template('bids/create.html', statusmap=STATUSMAP, status_map=STATUSMAP)
 
 
 @bp.route('/<int:bidid>')
@@ -466,7 +466,7 @@ def edit(bidid):
     bid.status = request.form.get('status', bid.status, type=int)
     bid.notes = request.form.get('notes', '').strip() or None
 
-    dl = request.form.get('biddeadline', '').strip()
+    dl = request.form.get('bid_deadline', request.form.get('biddeadline', '')).strip()
     if dl:
         try:
             bid.bid_deadline = datetime.fromisoformat(dl)
@@ -475,7 +475,7 @@ def edit(bidid):
     else:
         bid.bid_deadline = None
 
-    od = request.form.get('opendate', '').strip()
+    od = request.form.get('open_date', request.form.get('opendate', '')).strip()
     if od:
         try:
             bid.open_date = date.fromisoformat(od)
@@ -557,8 +557,14 @@ def _run_analysis_task(app, task_id, bid_id, filepath):
                     bid_id=bid_id,
                     analysis_task_id=task.id,
                     req_type=item['req_type'],
-                    description=item['description'],
-                    source_quote=item['source_quote']
+                    req_name=item.get('req_name', item.get('req_type', '')),
+                    category=item.get('category', ''),
+                    source_quote=item.get('source_quote', ''),
+                    required_level=item.get('required_level', 'required'),
+                    time_scope=item.get('time_scope', ''),
+                    format_rule=item.get('format_rule', ''),
+                    status='pending',
+                    sort_order=item.get('sort_order', 0),
                 )
                 db.session.add(req)
                 created.append(req)
@@ -567,7 +573,7 @@ def _run_analysis_task(app, task_id, bid_id, filepath):
 
             # Run material matcher
             for req in created:
-                match_requirements(req)
+                match_requirement(req)
 
             task.status = 'matched'
             task.result_summary = f'成功提取并处理了 {len(created)} 条商务要求'

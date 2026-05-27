@@ -1,77 +1,130 @@
 {% extends "base.html" %}
-{% block title %}搜索结果{% endblock %}
-{% block topbar_title %}全局搜索{% endblock %}
+{% block title %}统一检索{% endblock %}
+{% block topbar_title %}统一检索{% endblock %}
 
 {% block topbar_actions %}
 <form class="d-flex" method="GET" action="{{ url_for('search.index') }}">
-  <div class="input-group input-group-sm" style="width:280px;">
-    <input type="text" name="q" class="form-control" value="{{ q or '' }}" placeholder="搜索文档、合同、项目…">
+  <div class="input-group input-group-sm" style="width:320px;">
+    <input type="text" name="q" class="form-control" value="{{ q or '' }}" placeholder="搜索文档、合同、投标、周报…">
     <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i></button>
   </div>
 </form>
 {% endblock %}
 
 {% block content %}
+<style>
+.search-hit mark{background:#fff3bf;padding:0 .15em;border-radius:.2rem}
+.search-title{font-weight:600;color:#1f2937;text-decoration:none}
+.search-title:hover{text-decoration:underline}
+.search-meta{font-size:.78rem;color:#6b7280}
+.search-snippet{font-size:.84rem;color:#4b5563}
+.module-pill{font-size:.74rem}
+</style>
+
+{% macro highlight(text, q) -%}
+  {%- if text and q -%}
+    {{ text|replace(q, '<mark>' ~ q ~ '</mark>')|safe }}
+  {%- else -%}
+    {{ text or '' }}
+  {%- endif -%}
+{%- endmacro %}
+
+<div class="card mb-3">
+  <div class="card-body py-3">
+    <form method="GET" class="row g-2 align-items-end">
+      <div class="col-lg-5">
+        <label class="form-label mb-1">关键词</label>
+        <input type="text" name="q" class="form-control" value="{{ q or '' }}" placeholder="输入关键词后统一检索">
+      </div>
+      <div class="col-md-3 col-lg-2">
+        <label class="form-label mb-1">模块</label>
+        <select name="module" class="form-select">
+          {% for k, v in modules.items() %}
+          <option value="{{ k }}" {{ 'selected' if module == k }}>{{ v }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 col-lg-2">
+        <label class="form-label mb-1">排序</label>
+        <select name="sort" class="form-select">
+          {% for k, v in sorts.items() %}
+          <option value="{{ k }}" {{ 'selected' if sort == k }}>{{ v }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-primary text-white">搜索</button>
+        <a href="{{ url_for('search.index') }}" class="btn btn-outline-secondary ms-1">重置</a>
+      </div>
+    </form>
+  </div>
+</div>
+
 {% if q %}
-  <p class="text-muted mb-4" style="font-size:0.875rem;">
-    搜索 "<strong>{{ q }}</strong>"，共找到
-    {{ (results.documents|length) + (results.contracts|length) + (results.bids|length) }} 条结果
-  </p>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="card"><div class="card-body py-3"><div class="text-muted small">文档</div><div class="fs-4 fw-bold">{{ counts.documents }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card"><div class="card-body py-3"><div class="text-muted small">合同</div><div class="fs-4 fw-bold">{{ counts.contracts }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card"><div class="card-body py-3"><div class="text-muted small">投标项目</div><div class="fs-4 fw-bold">{{ counts.bids }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card"><div class="card-body py-3"><div class="text-muted small">周报</div><div class="fs-4 fw-bold">{{ counts.weekly_reports }}</div></div></div></div>
+</div>
 
-  {# Documents #}
-  {% if results.documents %}
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-file-earmark-text me-1"></i>文档资料（{{ results.documents|length }}）</div>
-    <ul class="list-group list-group-flush">
-      {% for d in results.documents %}
-      <li class="list-group-item py-2 px-3">
-        <a href="{{ url_for('documents.detail', doc_id=d.id) }}" class="text-decoration-none fw-500">{{ d.name }}</a>
-        <span class="ms-2 text-muted" style="font-size:0.8rem;">{{ d.category.name if d.category else '未分类' }}</span>
-        {% if d.is_expiring_soon %}<span class="badge badge-status-warning ms-1" style="font-size:0.72rem;">即将到期</span>{% endif %}
-      </li>
-      {% endfor %}
-    </ul>
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div class="text-muted" style="font-size:.88rem;">关键词 “<strong>{{ q }}</strong>” 共找到 {{ total }} 条结果</div>
+  <div class="text-muted" style="font-size:.82rem;">当前模块：{{ modules[module] }}，排序：{{ sorts[sort] }}</div>
+</div>
+
+{% if results %}
+<div class="card">
+  <div class="list-group list-group-flush">
+    {% for item in results %}
+    <div class="list-group-item py-3 search-hit">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div class="flex-grow-1">
+          <div class="mb-1 d-flex align-items-center gap-2 flex-wrap">
+            <span class="badge bg-light text-dark border module-pill">
+              {{ modules[item.module] }}
+            </span>
+            <a href="{{ item.url }}" class="search-title">{{ highlight(item.title, q) }}</a>
+          </div>
+          <div class="search-meta mb-1">{{ item.meta or '—' }}</div>
+          <div class="search-snippet">{{ highlight(item.snippet, q) }}</div>
+        </div>
+        <div class="text-muted" style="font-size:.78rem;white-space:nowrap;">
+          {{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '—' }}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
   </div>
-  {% endif %}
+</div>
 
-  {# Contracts #}
-  {% if results.contracts %}
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-file-earmark-richtext me-1"></i>合同（{{ results.contracts|length }}）</div>
-    <ul class="list-group list-group-flush">
-      {% for c in results.contracts %}
-      <li class="list-group-item py-2 px-3">
-        <a href="{{ url_for('contracts.detail', contract_id=c.id) }}" class="text-decoration-none fw-500">{{ c.name }}</a>
-        <span class="ms-2 text-muted" style="font-size:0.8rem;">{{ c.party_b or '' }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-  </div>
-  {% endif %}
+{% if total_pages > 1 %}
+<nav class="mt-3 d-flex justify-content-center">
+  <ul class="pagination pagination-sm mb-0">
+    <li class="page-item {{ 'disabled' if page <= 1 }}">
+      <a class="page-link" href="{{ url_for('search.index', q=q, module=module, sort=sort, page=page-1) }}">&laquo;</a>
+    </li>
+    {% for p in range(1, total_pages + 1) %}
+    <li class="page-item {{ 'active' if p == page }}">
+      <a class="page-link" href="{{ url_for('search.index', q=q, module=module, sort=sort, page=p) }}">{{ p }}</a>
+    </li>
+    {% endfor %}
+    <li class="page-item {{ 'disabled' if page >= total_pages }}">
+      <a class="page-link" href="{{ url_for('search.index', q=q, module=module, sort=sort, page=page+1) }}">&raquo;</a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
 
-  {# Bids #}
-  {% if results.bids %}
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-briefcase me-1"></i>投标项目（{{ results.bids|length }}）</div>
-    <ul class="list-group list-group-flush">
-      {% for b in results.bids %}
-      <li class="list-group-item py-2 px-3">
-        <a href="{{ url_for('bids.detail', bidid=b.id) }}" class="text-decoration-none fw-500">{{ b.project_name }}</a>
-        <span class="ms-2 badge rounded-pill" style="background:#c6d8e4;color:#0b3751;font-size:0.72rem;">{{ b.status_label }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-  </div>
-  {% endif %}
-
-  {% if not (results.documents or results.contracts or results.bids) %}
-  <div class="card"><div class="card-body text-center py-5 text-muted">
-    <i class="bi bi-search fs-2 d-block mb-2"></i>未找到与 "{{ q }}" 相关的内容
-  </div></div>
-  {% endif %}
 {% else %}
-  <div class="card"><div class="card-body text-center py-5 text-muted">
-    <i class="bi bi-search fs-2 d-block mb-2"></i>请在顶部搜索框中输入关键词
-  </div></div>
+<div class="card"><div class="card-body text-center py-5 text-muted">
+  <i class="bi bi-search fs-2 d-block mb-2"></i>未找到与 “{{ q }}” 相关的内容
+</div></div>
+{% endif %}
+
+{% else %}
+<div class="card"><div class="card-body text-center py-5 text-muted">
+  <i class="bi bi-search fs-2 d-block mb-2"></i>请输入关键词后开始统一检索
+</div></div>
 {% endif %}
 {% endblock %}
